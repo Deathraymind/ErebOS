@@ -4,7 +4,6 @@
   lib,
   ...
 }: {
-  imports = [];
   virtualisation.diskSize = lib.mkForce 30480;
   # --- USER CONFIGURATION ---
   users.users.deathraymind = {

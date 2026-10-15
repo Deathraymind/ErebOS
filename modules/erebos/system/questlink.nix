@@ -1,7 +1,5 @@
 {config, ...}: {
   networking.networkmanager.ensureProfiles = {
-    environmentFiles = [config.sops.secrets."questlink-env".path];
-
     profiles.questlink = {
       connection = {
         id = "questlink";
@@ -20,13 +18,12 @@
         proto = "rsn";
         pairwise = "ccmp";
         group = "ccmp";
-        psk = "yourpassword"
+        psk = "yourpassword";
       };
       ipv4.method = "shared";
       ipv6.method = "disabled";
     };
   };
-
 
   networking.firewall.trustedInterfaces = ["wlp7s0"];
 }
