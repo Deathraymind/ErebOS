@@ -23,5 +23,6 @@ in {
     pkgs.teleport_18
     pkgs.discord
     pkgs.ansible
+    pkgs.kicad
   ];
 }

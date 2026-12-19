@@ -24,7 +24,12 @@ in {
     pkgs.sbctl
     pkgs.nfs-utils
     pkgs.glib #required for niri kde connect kdeconnect plugin
+    pkgs.vial
   ];
+  services.udev.extraRules = ''
+    KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="4653", ATTRS{idProduct}=="0004", MODE="0660", GROUP="users", TAG+="uaccess"
+  '';
+  hardware.keyboard.qmk.enable = true;
   services.udisks2.enable = true;
   services.gvfs.enable = true;
   services.samba-wsdd.enable = true;

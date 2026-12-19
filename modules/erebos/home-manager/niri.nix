@@ -239,6 +239,38 @@ in {
         ];
 
         binds = {
+          "Mod+Ctrl+WheelScrollRight" = {
+            cooldown-ms = 150;
+            action.focus-column-or-monitor-right = [];
+          };
+          "Mod+Ctrl+WheelScrollLeft" = {
+            cooldown-ms = 150;
+            action.focus-column-or-monitor-left = [];
+          };
+          "Mod+Ctrl+WheelScrollDown" = {
+            cooldown-ms = 150;
+            action.focus-window-or-monitor-down = [];
+          };
+          "Mod+Ctrl+WheelScrollUp" = {
+            cooldown-ms = 150;
+            action.focus-window-or-monitor-up = [];
+          };
+          "Mod+WheelScrollDown" = {
+            cooldown-ms = 250;
+            action.focus-workspace-down = [];
+          };
+          "Mod+WheelScrollUp" = {
+            cooldown-ms = 250;
+            action.focus-workspace-up = [];
+          };
+          "Mod+WheelScrollRight" = {
+            cooldown-ms = 150;
+            action.focus-column-right = [];
+          };
+          "Mod+WheelScrollLeft" = {
+            cooldown-ms = 150;
+            action.focus-column-left = [];
+          };
           # Move columns / windows
           "Mod+Shift+H".action.move-column-left = [];
           "Mod+Shift+L".action.move-column-right = [];
