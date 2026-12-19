@@ -237,6 +237,21 @@
         host = hosts.vaultwarden;
       };
     };
+    nixosConfigurations.grafana = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./hosts/vms/grafana/configuration.nix
+        ./modules/common/networking.nix
+        ./modules/vms/incus-hardware.nix
+        ./modules/common/common.nix
+
+        inputs.sops-nix.nixosModules.sops
+      ];
+      specialArgs = {
+        inherit inputs;
+        host = hosts.vaultwarden;
+      };
+    };
     nixosConfigurations.homeassistant = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [

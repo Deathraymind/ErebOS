@@ -183,6 +183,29 @@ in {
         };
       };
     }; # ← this closer was missing
+  grafana =
+    defaults
+    // {
+      hostname = "grafana";
+      interfaces = {
+        enp5s0 = {
+          address = "192.168.1.165";
+          prefixLength = 24;
+          allowedTCPPorts = []; # ssh, LAN only
+        }; # native VLAN, untagged
+        net60 = {
+          address = "192.168.60.2";
+          prefixLength = 24;
+          allowedTCPPorts = [8443];
+        }; # tagged VLAN 20
+      };
+      vlans = {
+        net60 = {
+          id = 60;
+          interface = "enp5s0";
+        };
+      };
+    }; # ← this closer was missing
 
   coredns =
     defaults
