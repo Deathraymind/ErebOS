@@ -4,6 +4,14 @@
   pkgs,
   ...
 }: {
+  services.prometheus.exporters.node = {
+    enable = true;
+    enabledCollectors = ["systemd" "zfs"];
+  };
+
+  networking.firewall.extraInputRules = ''
+    ip saddr 192.168.1.165 tcp dport { 8444, 9100 } accept
+  '';
   # ------------------------------------------------------------------
   # node1 as a single Incus host (KVM VMs + system containers) on ZFS.
   #

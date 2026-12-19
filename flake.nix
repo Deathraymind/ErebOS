@@ -249,7 +249,7 @@
       ];
       specialArgs = {
         inherit inputs;
-        host = hosts.vaultwarden;
+        host = hosts.grafana;
       };
     };
     nixosConfigurations.homeassistant = nixpkgs.lib.nixosSystem {

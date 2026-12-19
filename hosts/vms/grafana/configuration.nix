@@ -8,9 +8,8 @@
   # used something different, copy its bootloader lines instead.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  services.prometheus.checkConfig = "syntax-only";
 
-  networking.hostName = "grafana";
-  networking.useDHCP = true;
   # Static address instead of DHCP (interface name from `ip a` = enp5s0):
   # networking.useDHCP = false;
   # networking.interfaces.enp5s0.ipv4.addresses = [{ address = "192.168.60.2"; prefixLength = 24; }];
@@ -25,22 +24,6 @@
 
   # Thin-provisioned ZFS zvol: hand freed blocks back to the pool
   services.fstrim.enable = true;
-
-  users.users.deathraymind = {
-    isNormalUser = true;
-    extraGroups = ["wheel"];
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBKEY deathraymind@ErebOS"
-    ];
-  };
-
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      PermitRootLogin = "no";
-    };
-  };
 
   environment.systemPackages = with pkgs; [vim git curl htop];
 
@@ -151,5 +134,4 @@
   networking.firewall.allowedTCPPorts = [3000];
 
   # Installed from the nixos-minimal-26.05 ISO: keep at the install release
-  system.stateVersion = "26.05";
 }
