@@ -7,13 +7,13 @@ keys:
   - &nas age1ty8wcgd3y2gu4v4uc0ulhd0qu52q45hyxgyerpq7wensga9fvfhsnehlq4
   - &caddy-sylvath age15hwvu99yd29al9perv6y26vumcyxrn9lphjmyxuxeprtzc8qncnsskcx60
   - &wings-sylvath age13a8qtwpggrxjlj7vsa3gta9eadlufnmgnkles0wz2h3hn4jan4fqha7vjh
-  - &monitoring age16jpfz036h8kauyhe4hjq2fzm7ylqjyv8qzx8egsl0jwpzyvera4qk7hl9w
   - &serverpackcreator age18h3w940f6p9f6cjgu2pjpwgn539kf0w0x7wrpwxahdhyfn8lh4js8dnnaz
   - &cm220-1 age16j2tx8g86wp53msmghve4zeaw0hsrdudvz9rtj85cnjkfj37ka7sm6zr6t
   - &cm220-2 age12ajsr6z68wd7w4pespk6uyk44twnfvx58t2skds83plj0skhzpusvhah04
   - &node1 age1wvh4s7xf8fa6gqz7ztdzjcc3s6jcjcxda8ye4awfzhueyzfmxensau3ntx
   - &vaultwarden age1nrsdgldpxjruswu8f2q4rew6ju3swvkr4l75qe54zhat8lys83zq53hcp0
   - &vaultwardeni age16y5ekahqe90us9xwm2gs8jmrrkuuhn7fu9q8p2wsxjywrk4fqv9s8m7v79
+  - &grafana age1zmfeq7ua4sgf6ae7t84xnrm7tv06ywjvweexw5gv623enmeduy9qlkxl6q
 creation_rules:
   - path_regex: secrets/pelican\.yaml$
     key_groups:
@@ -32,8 +32,8 @@ creation_rules:
           - *node1
           - *vaultwarden
           - *vaultwardeni
-  - path_regex: secrets/monitoring\.yaml$
+  - path_regex: secrets/grafana\.yaml$
     key_groups:
       - age:
           - *deathraymind
-          - *monitoring
+          - *grafana
