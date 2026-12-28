@@ -50,11 +50,15 @@ in {
         spec-draft-n-max = 2;
       };
       "qwen4-35b" = {
-        hf-repo = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M";
-        n-cpu-moe = 36;
-        spec-type = "draft-mtp";
+        hf-repo = "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS"; # smaller than Q4_K_M
+        n-cpu-moe = 27; # was 36
+        ctx-size = 32768; # was 65536
+        no-mmproj = true; # skips the image model, saves ~0.9GB VRAM
+        threads = 6; # set to your P-core count
+        batch-size = 2048;
+        ubatch-size = 2048; # reads long prompts faster
         reasoning-budget = 1024;
-        spec-draft-n-max = 2;
+        lazy-mode = "on";
       };
       "ornith-9b" = {
         hf-repo = "ornith-ai/Ornith-1.5-9B-GGUF:Q6_K";
@@ -88,6 +92,24 @@ in {
       OPENAI_API_BASE_URL = "http://127.0.0.1:8081/v1";
       OPENAI_API_KEY = "none";
     };
+  };
+  # you have to run this sudo systemctl start gpu-high
+  systemd.services.gpu-high = {
+    description = "Hold AMD GPU clocks high for LLM work";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
+        echo high > "$f"
+      done
+    '';
+    preStop = ''
+      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
+        echo auto > "$f"
+      done
+    '';
   };
 
   environment.systemPackages = [
