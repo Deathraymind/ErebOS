@@ -268,6 +268,7 @@
         ./modules/common/networking.nix
         ./modules/vms/incus-hardware.nix
         ./modules/common/common.nix
+        ./modules/common/deploy-accesss.nix
 
         inputs.sops-nix.nixosModules.sops
       ];
