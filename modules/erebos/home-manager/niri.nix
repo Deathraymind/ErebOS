@@ -33,13 +33,13 @@ in {
       config = {
         common = {
           default = ["gtk"];
-          "org.freedesktop.portal.FileChooser" = ["gtk"];
-          "org.freedesktop.portal.ScreenCast" = ["gnome"];
+          "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+          "org.freedesktop.impl.portal.ScreenCast" = ["gnome"];
         };
         niri = {
           default = ["gtk"];
-          "org.freedesktop.portal.FileChooser" = ["gtk"];
-          "org.freedesktop.portal.ScreenCast" = ["gnome"];
+          "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+          "org.freedesktop.impl.portal.ScreenCast" = ["gnome"];
         };
       };
     };

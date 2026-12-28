@@ -8,6 +8,10 @@
     config.allowUnfree = true;
   };
 in {
+  programs.obs-studio = {
+    enable = true;
+    enableVirtualCamera = true;
+  };
   environment.systemPackages = [
     pkgs.obsidian
     pkgs.git
@@ -24,5 +28,8 @@ in {
     pkgs.discord
     pkgs.ansible
     pkgs.kicad
+    pkgs.blender
+    pkgs.kdePackages.kdenlive
+    pkgs.audacity
   ];
 }

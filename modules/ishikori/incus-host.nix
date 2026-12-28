@@ -120,7 +120,17 @@
     ];
     hashedPassword = "$6$X6ADCAYJr36.atJY$aOzF6Drf0YEq2ac3QnFFU3bhJZNuY/hX9Fux6dcJCeiQTNBK1F3oFKqqlhpUoKVJA34gfIWs0VkcO1051jn5d0";
   };
-
+  security.sudo.extraRules = [
+    {
+      users = ["deathraymind"];
+      commands = [
+        {
+          command = "ALL";
+          options = ["NOPASSWD"];
+        }
+      ];
+    }
+  ];
   # UI/API port. (Instance traffic rides the bridge and isn't filtered by
   # the host firewall; this is only for reaching Incus itself.)
   networking.firewall.allowedTCPPorts = [8443];

@@ -27,18 +27,23 @@
     config = {
       common = {
         default = ["gtk"];
-        "org.freedesktop.portal.FileChooser" = ["gtk"];
-        "org.freedesktop.portal.ScreenCast" = ["gnome"];
+        "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+        "org.freedesktop.impl.portal.ScreenCast" = ["gnome"];
       };
       niri = {
         default = ["gtk"];
-        "org.freedesktop.portal.FileChooser" = ["gtk"];
-        "org.freedesktop.portal.ScreenCast" = ["gnome"];
+        "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+        "org.freedesktop.impl.portal.ScreenCast" = ["gnome"];
       };
     };
   };
   services.flatpak.enable = true;
   nixpkgs.config.allowUnfree = true;
+
+  nixpkgs.config.permittedInsecurePackages = [
+    "electron-39.8.10"
+  ];
+
   ### 2. The Logic
   environment.systemPackages = [
     # pkgs.expressvpn
@@ -54,6 +59,8 @@
     pkgs.vesktop
     pkgs.vscode
     pkgs.mpvpaper
+    pkgs.logseq
+    pkgs.kdePackages.filelight
   ];
   nixpkgs.config.allowUnfreePredicate = pkg:
     builtins.elem (lib.getName pkg) [

@@ -3,6 +3,7 @@
   inputs = {
     # Common
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-freecad.url = "github:NixOS/nixpkgs/nixos-unstable";
     # IshikoriOS
     flake-utils.url = "github:numtide/flake-utils";
     pelican.url = "github:Hythera/nix-pelican";
@@ -57,26 +58,49 @@
     # =============================
     deploy.nodes = {
       node1 = {
-        hostname = "192.168.1.100"; # <-- the IP/name YOU ssh to for node1
+        hostname = "192.168.1.100";
         fastConnection = true;
         profiles.system = {
           sshUser = "deathraymind";
-          interactiveSudo = true;
-          profilePath = "/nix/var/nix/profiles/system";
+          user = "root";
           path =
             inputs.deploy-rs.lib.x86_64-linux.activate.nixos
             self.nixosConfigurations.node1;
         };
       };
-
-      cm220-1 = {
-        hostname = "192.168.1.98"; # <-- the IP/name YOU ssh to for cm220-1
+      node2 = {
+        hostname = "192.168.1.101";
         fastConnection = true;
         profiles.system = {
-          sshUser = "root";
+          sshUser = "deathraymind";
+          user = "root";
           path =
             inputs.deploy-rs.lib.x86_64-linux.activate.nixos
-            self.nixosConfigurations.cm220-1;
+            self.nixosConfigurations.node2;
+        };
+      };
+
+      cm220-1 = {
+        hostname = "192.168.1.98";
+        fastConnection = true;
+        profiles.system = {
+          sshUser = "deathraymind";
+          user = "root";
+          path =
+            inputs.deploy-rs.lib.x86_64-linux.activate.nixos
+            self.nixosConfigurations.cm220-q;
+        };
+      };
+
+      cm220-2 = {
+        hostname = "192.168.1.99";
+        fastConnection = true;
+        profiles.system = {
+          sshUser = "deathraymind";
+          user = "root";
+          path =
+            inputs.deploy-rs.lib.x86_64-linux.activate.nixos
+            self.nixosConfigurations.cm220-2;
         };
       };
     };
@@ -87,7 +111,7 @@
       inputs.deploy-rs.lib;
     # =============================
     # PHYSICAL NODES
-    # =============================
+    # ============================
     #  nixosConfigurations.node-sylvath = nixpkgs.lib.nixosSystem {
     #system = "x86_64-linux";
     # modules = [
