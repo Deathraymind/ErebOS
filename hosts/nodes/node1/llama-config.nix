@@ -59,6 +59,7 @@ in {
       "gemma4-e4b" = {
         hf-repo = "unsloth/gemma-4-E4B-it-qat-GGUF:UD-Q4_K_XL";
         reasoning = "off";
+        ctx-size = 65536;
       };
     };
 

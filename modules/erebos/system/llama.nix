@@ -47,8 +47,25 @@ in {
 
     extraFlags = ["--models-max" "1"]; # one model in VRAM at a time
   };
-
-  # Only expose AMD cards to Vulkan, so llama.cpp ignores the desktop's Intel
+  systemd.services.gpu-high = {
+    description = "Keep the AMD GPU awake with high clocks for LLM work";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
+        echo on > "$(dirname "$f")/power/control"
+        echo high > "$f"
+      done
+    '';
+    preStop = ''
+      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
+        echo auto > "$f"
+        echo auto > "$(dirname "$f")/power/control"
+      done
+    '';
+  }; # Only expose AMD cards to Vulkan, so llama.cpp ignores the desktop's Intel
   # iGPU and any Nvidia card in node1.
   systemd.services.llama-cpp.environment.VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json";
 

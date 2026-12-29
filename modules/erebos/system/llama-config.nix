@@ -38,25 +38,6 @@
     };
   };
 
-  # Start by hand when needed: sudo systemctl start gpu-high
-  systemd.services.gpu-high = {
-    description = "Hold AMD GPU clocks high for LLM work";
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
-        echo high > "$f"
-      done
-    '';
-    preStop = ''
-      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
-        echo auto > "$f"
-      done
-    '';
-  };
-
   environment.systemPackages = [
     (import inputs.nixpkgs-unstable {system = "x86_64-linux";}).tealdeer
   ];
