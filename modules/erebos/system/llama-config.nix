@@ -1,13 +1,14 @@
 # Desktop: RX 6700 XT, 12 GB
 {inputs, ...}: {
-  imports = [./common.nix];
-
   nixpkgs.config.allowUnfree = true;
   services.xserver.videoDrivers = ["amdgpu"];
 
   services.llama-cpp.modelsPreset = {
-    "*".ctx-size = 65536;
-
+    "*" = {
+      ctx-size = 65536;
+      cache-type-k = "q8_0";
+      cache-type-v = "q8_0";
+    };
     "gemma4-12b" = {
       hf-repo = "unsloth/gemma-4-12B-it-qat-GGUF:UD-Q4_K_XL";
       reasoning = "off";
@@ -33,7 +34,7 @@
     environment = {
       ENABLE_OLLAMA_API = "False";
       # Replace NODE1_IP with node1's address
-      OPENAI_API_BASE_URLS = "http://127.0.0.1:8081/v1;http://NODE1_IP:8081/v1";
+      OPENAI_API_BASE_URLS = "http://127.0.0.1:8081/v1;http://192.168.1.100:8090/v1";
       OPENAI_API_KEYS = "none;none";
     };
   };

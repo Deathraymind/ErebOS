@@ -41,8 +41,6 @@ in {
       n-gpu-layers = 99;
       parallel = 1;
       flash-attn = "on";
-      cache-type-k = "q8_0";
-      cache-type-v = "q8_0";
     };
 
     extraFlags = ["--models-max" "1"]; # one model in VRAM at a time
