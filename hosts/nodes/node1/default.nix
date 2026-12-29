@@ -1,7 +1,9 @@
 {...}: {
   imports = [
     ../../../modules/ishikori/incus-host.nix
+    ../../../modules/erebos/system/llama.nix
     ./hardware.nix
+    ./llama-config.nix
   ];
   networking.hostName = "node1";
   networking.hostId = "4c27bb3b"; # must be unique per node (ZFS)
@@ -20,7 +22,8 @@
     "iommu=pt"
     "vfio-pci.ids=10de:1f82,10de:10fa"
   ];
-
+  hardware.graphics.enable = true;
+  hardware.enableRedistributableFirmware = true;
   # bind in initrd so nouveau never touches it
   boot.initrd.kernelModules = ["vfio_pci" "vfio" "vfio_iommu_type1"];
 

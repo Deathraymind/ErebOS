@@ -10,7 +10,8 @@
     ./defaultApplications.nix
     ./cachy.nix
     ./autologin.nix
-    ./ollama.nix
+    ./llama.nix
+    ./llama-config.nix
     ./screenshot.nix
     ./display-settings.nix
     ./questlink.nix
