@@ -11,6 +11,7 @@
     ./applications/network.nix
     ./niri.nix
     ./noctalia.nix
+    ./nix-mend/nix-mend.nix
     #    ./zellij.nix
     ./nvf.nix
     ./chromium.nix
