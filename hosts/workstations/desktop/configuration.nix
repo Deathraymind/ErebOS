@@ -14,6 +14,7 @@ in {
   # ... your existing config ...{
   imports = [
     ./hardware-configuration.nix
+    ../../../modules/erebos/system/ocak.nix
   ];
   environment.systemPackages = [
     # This pulls the exact 'ErebOS' package you were running
@@ -130,7 +131,7 @@ in {
   hardware.bluetooth.enable = true;
   services.upower.enable = true; # Needed for battery status
 
-  system.stateVersion = "25.05";
+  system.stateVersion = "26.11";
   services.twingate.enable = true;
   # 1. Enable dconf (Required for the GNOME portal to function)
   programs.gamemode.enable = true;

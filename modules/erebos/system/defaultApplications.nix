@@ -47,6 +47,7 @@
   ### 2. The Logic
   environment.systemPackages = [
     # pkgs.expressvpn
+    pkgs.tmux
     pkgs.ferium
     pkgs.android-tools
     pkgs.virt-manager

@@ -2,7 +2,7 @@
   description = "NixOS Docker Host";
   inputs = {
     # Common
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-freecad.url = "github:NixOS/nixpkgs/nixos-unstable";
     # IshikoriOS
     flake-utils.url = "github:numtide/flake-utils";
@@ -16,16 +16,17 @@
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable"; # for cachy kernal
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     stylix = {
-      url = "github:danth/stylix/release-26.05";
+      url = "github:danth/stylix/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nvf = {
       url = "github:notashelf/nvf";
     };
     herdr.url = "github:ogulcancelik/herdr";
+    ocak.url = "github:Mechres/ocak"; # LLM server on the desktop
     niri.url = "github:sodiboo/niri-flake";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     deploy-rs = {

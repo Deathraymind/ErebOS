@@ -31,5 +31,6 @@ in {
     pkgs.blender
     pkgs.kdePackages.kdenlive
     pkgs.audacity
+    unstable.tealdeer
   ];
 }

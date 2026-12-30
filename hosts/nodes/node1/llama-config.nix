@@ -12,6 +12,8 @@
     "ornith-9b" = {
       hf-repo = "ornith-ai/Ornith-1.5-9B-GGUF:Q4_K_M";
       reasoning-budget = 2048;
+      spec-type = "draft-mtp";
+      spec-draft-n-max = 2; # guess 2 tokens at a time
       temp = "0.6";
       top-p = "0.95";
       top-k = 20;

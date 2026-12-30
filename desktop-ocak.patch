@@ -1,0 +1,223 @@
+diff --git a/flake.nix b/flake.nix
+index ead28eb..2b0c910 100644
+--- a/flake.nix
++++ b/flake.nix
+@@ -23,6 +23,7 @@
+       url = "github:notashelf/nvf";
+     };
+     herdr.url = "github:ogulcancelik/herdr";
++    ocak.url = "github:Mechres/ocak"; # LLM server on the desktop
+     niri.url = "github:sodiboo/niri-flake";
+     home-manager = {
+       url = "github:nix-community/home-manager/release-26.05";
+diff --git a/hosts/workstations/desktop/configuration.nix b/hosts/workstations/desktop/configuration.nix
+index a505328..ee3b812 100644
+--- a/hosts/workstations/desktop/configuration.nix
++++ b/hosts/workstations/desktop/configuration.nix
+@@ -14,6 +14,7 @@ in {
+   # ... your existing config ...{
+   imports = [
+     ./hardware-configuration.nix
++    ../../../modules/erebos/system/ocak.nix
+   ];
+   environment.systemPackages = [
+     # This pulls the exact 'ErebOS' package you were running
+diff --git a/modules/erebos/programs/defaultPrograms.nix b/modules/erebos/programs/defaultPrograms.nix
+index fd62ea5..43da839 100644
+--- a/modules/erebos/programs/defaultPrograms.nix
++++ b/modules/erebos/programs/defaultPrograms.nix
+@@ -31,5 +31,6 @@ in {
+     pkgs.blender
+     pkgs.kdePackages.kdenlive
+     pkgs.audacity
++    unstable.tealdeer
+   ];
+ }
+diff --git a/modules/erebos/system/default.nix b/modules/erebos/system/default.nix
+index 09ebe3b..ad84cd4 100644
+--- a/modules/erebos/system/default.nix
++++ b/modules/erebos/system/default.nix
+@@ -10,8 +10,6 @@
+     ./defaultApplications.nix
+     ./cachy.nix
+     ./autologin.nix
+-    ./llama.nix
+-    ./llama-config.nix
+     ./screenshot.nix
+     ./display-settings.nix
+     ./questlink.nix
+diff --git a/modules/erebos/system/gpu-high.nix b/modules/erebos/system/gpu-high.nix
+new file mode 100644
+index 0000000..5bb05cb
+--- /dev/null
++++ b/modules/erebos/system/gpu-high.nix
+@@ -0,0 +1,24 @@
++# Pins the AMD GPU to high clocks for LLM work. Shared by ocak.nix (desktop) and
++# llama.nix (node1). Not started at boot: `systemctl start gpu-high` to pin,
++# `systemctl stop gpu-high` to go back to auto.
++{
++  systemd.services.gpu-high = {
++    description = "Keep the AMD GPU awake with high clocks for LLM work";
++    serviceConfig = {
++      Type = "oneshot";
++      RemainAfterExit = true;
++    };
++    script = ''
++      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
++        echo on > "$(dirname "$f")/power/control"
++        echo high > "$f"
++      done
++    '';
++    preStop = ''
++      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
++        echo auto > "$f"
++        echo auto > "$(dirname "$f")/power/control"
++      done
++    '';
++  };
++}
+diff --git a/modules/erebos/system/llama-config.nix b/modules/erebos/system/llama-config.nix
+deleted file mode 100644
+index ae3fccd..0000000
+--- a/modules/erebos/system/llama-config.nix
++++ /dev/null
+@@ -1,45 +0,0 @@
+-# Desktop: RX 6700 XT, 12 GB
+-{inputs, ...}: {
+-  nixpkgs.config.allowUnfree = true;
+-  services.xserver.videoDrivers = ["amdgpu"];
+-
+-  services.llama-cpp.modelsPreset = {
+-    "*" = {
+-      ctx-size = 65536;
+-      cache-type-k = "q8_0";
+-      cache-type-v = "q8_0";
+-    };
+-    "gemma4-12b" = {
+-      hf-repo = "unsloth/gemma-4-12B-it-qat-GGUF:UD-Q4_K_XL";
+-      reasoning = "off";
+-      spec-type = "draft-mtp";
+-      spec-draft-n-max = 2;
+-    };
+-
+-    "ornith-9b" = {
+-      hf-repo = "ornith-ai/Ornith-1.5-9B-GGUF:Q6_K";
+-      parallel = 2;
+-      kv-unified = true;
+-      reasoning-budget = 2048;
+-      temp = "0.6";
+-      top-p = "0.95";
+-      top-k = 20;
+-    };
+-  };
+-
+-  # One web UI for both machines
+-  services.open-webui = {
+-    enable = true;
+-    port = 8080;
+-    environment = {
+-      ENABLE_OLLAMA_API = "False";
+-      # Replace NODE1_IP with node1's address
+-      OPENAI_API_BASE_URLS = "http://127.0.0.1:8081/v1;http://192.168.1.100:8090/v1";
+-      OPENAI_API_KEYS = "none;none";
+-    };
+-  };
+-
+-  environment.systemPackages = [
+-    (import inputs.nixpkgs-unstable {system = "x86_64-linux";}).tealdeer
+-  ];
+-}
+diff --git a/modules/erebos/system/llama.nix b/modules/erebos/system/llama.nix
+index 835c2a3..681a1f9 100644
+--- a/modules/erebos/system/llama.nix
++++ b/modules/erebos/system/llama.nix
+@@ -1,4 +1,4 @@
+-# Shared llama.cpp setup. Import this through desktop.nix or node1.nix.
++# llama.cpp setup, used by node1. The desktop runs Ocak instead (ocak.nix).
+ {inputs, ...}: let
+   unstable = import inputs.nixpkgs-unstable {
+     system = "x86_64-linux";
+@@ -26,6 +26,8 @@
+     cmakeFlags = old.cmakeFlags ++ ["-DGGML_VULKAN_SHADERC_SOURCE_DIR=${shadercSrc}"];
+   });
+ in {
++  imports = [./gpu-high.nix];
++
+   hardware.graphics.enable = true; # Vulkan driver (RADV)
+   hardware.enableRedistributableFirmware = true;
+ 
+@@ -45,26 +47,9 @@ in {
+ 
+     extraFlags = ["--models-max" "1"]; # one model in VRAM at a time
+   };
+-  systemd.services.gpu-high = {
+-    description = "Keep the AMD GPU awake with high clocks for LLM work";
+-    serviceConfig = {
+-      Type = "oneshot";
+-      RemainAfterExit = true;
+-    };
+-    script = ''
+-      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
+-        echo on > "$(dirname "$f")/power/control"
+-        echo high > "$f"
+-      done
+-    '';
+-    preStop = ''
+-      for f in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
+-        echo auto > "$f"
+-        echo auto > "$(dirname "$f")/power/control"
+-      done
+-    '';
+-  }; # Only expose AMD cards to Vulkan, so llama.cpp ignores the desktop's Intel
+-  # iGPU and any Nvidia card in node1.
++
++  # Only expose AMD cards to Vulkan, so llama.cpp ignores any
++  # Nvidia card in node1.
+   systemd.services.llama-cpp.environment.VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json";
+ 
+   environment.systemPackages = [
+diff --git a/modules/erebos/system/ocak.nix b/modules/erebos/system/ocak.nix
+new file mode 100644
+index 0000000..a9d7d5c
+--- /dev/null
++++ b/modules/erebos/system/ocak.nix
+@@ -0,0 +1,39 @@
++# Desktop: Ocak on the RX 6700 XT, 12 GB. Runs as ocakd.service.
++# Models live in /var/lib/ocak/models; restart ocakd after copying files there.
++{
++  inputs,
++  pkgs,
++  ...
++}: {
++  imports = [
++    inputs.ocak.nixosModules.default
++    ./gpu-high.nix
++  ];
++
++  services.xserver.videoDrivers = ["amdgpu"];
++  hardware.enableRedistributableFirmware = true;
++
++  services.ocak = {
++    enable = true;
++    # Any ocakd option, see docs/CONFIGURATION.md in the Ocak repo.
++    settings = {
++      host = "127.0.0.1"; # no password: "0.0.0.0" plus a firewall port opens it to the LAN
++      port = 8090;
++      max-ctx = 65536;
++    };
++  };
++
++  # One web UI for both machines
++  services.open-webui = {
++    enable = true;
++    port = 8080;
++    environment = {
++      ENABLE_OLLAMA_API = "False";
++      # Ocak here, llama.cpp on node1
++      OPENAI_API_BASE_URLS = "http://127.0.0.1:8090/v1;http://192.168.1.100:8081/v1";
++      OPENAI_API_KEYS = "none;none";
++    };
++  };
++
++  environment.systemPackages = [pkgs.vulkan-tools];
++}
