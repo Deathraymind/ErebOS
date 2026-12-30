@@ -35,6 +35,7 @@
   # ------------------------------------------------------------------
   networking.nftables.enable = true;
   boot.supportedFilesystems = ["zfs"];
+  boot.zfs.forceImportRoot = false;
 
   # --- Host LAN bridge -------------------------------------------------
   # Incus instances attach to THIS host bridge (nictype=bridged, parent=br0
