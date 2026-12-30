@@ -1,5 +1,11 @@
 # llama.cpp setup, used by node1. The desktop runs Ocak instead (ocak.nix).
-{inputs, ...}: let
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}: let
   unstable = import inputs.nixpkgs-unstable {
     system = "x86_64-linux";
     config.allowUnfree = true;
@@ -28,32 +34,42 @@
 in {
   imports = [./gpu-high.nix];
 
-  hardware.graphics.enable = true; # Vulkan driver (RADV)
-  hardware.enableRedistributableFirmware = true;
+  # llama.cpp model presets. Every file that sets this is merged into one INI file.
+  options.ErebOS.llamaPresets = lib.mkOption {
+    type = (pkgs.formats.ini {}).type;
+    default = {};
+  };
 
-  services.llama-cpp = {
-    enable = true;
-    package = llamaVulkan;
-    host = "0.0.0.0"; # no password: keep this LAN-only
-    port = 8081;
-    openFirewall = true;
+  config = {
+    hardware.graphics.enable = true; # Vulkan driver (RADV)
+    hardware.enableRedistributableFirmware = true;
+
+    services.llama-cpp = {
+      enable = true;
+      package = llamaVulkan;
+      openFirewall = true;
+      settings = {
+        host = "0.0.0.0"; # no password: keep this LAN-only
+        port = 8081;
+        models-max = 1; # one model in VRAM at a time
+        models-preset = (pkgs.formats.ini {}).generate "llama-presets.ini" config.ErebOS.llamaPresets;
+      };
+    };
 
     # Defaults for every model on every host. Each host sets its own ctx-size.
-    modelsPreset."*" = {
+    ErebOS.llamaPresets."*" = {
       n-gpu-layers = 99;
       parallel = 1;
       flash-attn = "on";
     };
 
-    extraFlags = ["--models-max" "1"]; # one model in VRAM at a time
+    # Only expose AMD cards to Vulkan, so llama.cpp ignores any
+    # Nvidia card in node1.
+    systemd.services.llama-cpp.environment.VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json";
+
+    environment.systemPackages = [
+      llamaVulkan
+      unstable.vulkan-tools
+    ];
   };
-
-  # Only expose AMD cards to Vulkan, so llama.cpp ignores any
-  # Nvidia card in node1.
-  systemd.services.llama-cpp.environment.VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/radeon_icd.x86_64.json";
-
-  environment.systemPackages = [
-    llamaVulkan
-    unstable.vulkan-tools
-  ];
 }

@@ -1,6 +1,6 @@
 # node1: Dell T420 + RX 480, 8 GB. Shared setup is in modules/erebos/system/llama.nix.
 {
-  services.llama-cpp.modelsPreset = {
+  ErebOS.llamaPresets = {
     "*" = {
       ctx-size = 32768;
       cache-type-k = "f16";
