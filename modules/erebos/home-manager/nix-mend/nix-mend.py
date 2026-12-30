@@ -4,22 +4,27 @@
   nix-mend check [HOST...]            list problems, change nothing
   nix-mend fix   [HOST...]            fix them one by one on a new git branch
   nix-mend bump  [XX.YY] [--force]    fix everything, then move to a new release
+  nix-mend step  [HOST...]            one step of a fix, for use inside opencode
+  nix-mend stop                       cancel the steps and go back to your branch
   nix-mend status                     show the report from the last/current run
   nix-mend wait                       follow a --bg run live, with diffs, until it ends
 
 The script owns the loop: evaluate, search, retry, revert, commit. The model gets
 one warning per call, in a fresh session, with every line that uses the old name
 already found for it. It can only edit .nix files.
-All edits happen in a separate git worktree. Your checkout is never touched.
+fix and bump edit a separate git worktree. step edits your checkout, on a new branch,
+so opencode can show the edits.
 """
 
 import argparse
 import fcntl
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -225,7 +230,7 @@ def old_names(text):
     out = []
     for n in names:
         n = re.sub(r"^home-manager\.users\.[\w-]+\.|^config\.", "", n).strip(".")
-        if n and n not in out:
+        if n and n not in out and n not in ("true", "false", "null"):
             out.append(n)
     return out[:5]
 
@@ -244,7 +249,7 @@ def group(state):
 # -------------------------------------------------------------------- fixing
 
 
-def ask_model(repo, issue, attempt, spots, hits, absent, history, opts):
+def prompt(issue, attempt, spots, hits, absent, history):
     msg = [f"Fix this NixOS evaluation {issue.kind}:", "", issue.text[:2000]]
     if spots:
         msg += ["", "Nix points at: " + ", ".join(spots)]
@@ -271,6 +276,11 @@ def ask_model(repo, issue, attempt, spots, hits, absent, history, opts):
             "Two attempts failed. Before editing, search the web for the exact "
             "message plus 'nixos', and read what replaced it.",
         ]
+    return "\n".join(msg)
+
+
+def ask_model(repo, issue, attempt, spots, hits, absent, history, opts):
+    text = prompt(issue, attempt, spots, hits, absent, history)
     cmd = ["opencode", "run", "--agent", "nix-fixer"]  # works in cwd, set below
     if opts.model:
         cmd += ["--model", opts.model]
@@ -279,19 +289,36 @@ def ask_model(repo, issue, attempt, spots, hits, absent, history, opts):
         "PWD": str(repo.path),
         "OPENCODE_ENABLE_EXA": "1",
     }  # turns on websearch
+    if opts.thinking:
+        cmd.append("--thinking")
+    print(f"--- nix-fixer, attempt {attempt} of {ATTEMPTS} " + "-" * 40, flush=True)
+    # stderr has the tool calls and stdout the reply. Show both as they happen.
+    p = subprocess.Popen(
+        [*cmd, text],
+        cwd=repo.path,
+        env=env,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    late = threading.Event()
+    timer = threading.Timer(opts.timeout * 60, lambda: (late.set(), p.kill()))
+    timer.start()
+    out = []
     try:
-        p = run(
-            [*cmd, "\n".join(msg)],
-            repo.path,
-            env=env,
-            timeout=opts.timeout * 60,
-            stdin=subprocess.DEVNULL,
-        )
-    except subprocess.TimeoutExpired:
+        for line in p.stdout:
+            line = re.sub(r"\x1b\[[0-9;]*m", "", line)
+            out.append(line)
+            print("  | " + line, end="", flush=True)
+        p.wait()
+    finally:
+        timer.cancel()
+        p.kill()
+    if late.is_set():
         return f"model hit the {opts.timeout} minute limit"
-    if p.returncode:
-        return "opencode failed: " + short(p.stderr[-500:], 400)
-    return p.stdout.strip()[-600:]
+    said = "".join(out).strip()[-600:]
+    return "opencode failed: " + short(said, 400) if p.returncode else said
 
 
 def undo(repo):
@@ -321,7 +348,12 @@ def judge(repo, issue, before):
                 continue
             # When fixing an error, reaching a different one is progress,
             # unless the new one points at a file that was just edited.
-            if issue.kind == "warning" or any(f in i.text for f in files):
+            i.hosts = i.hosts or [host]
+            if (
+                issue.kind == "warning"
+                or any(f in i.text for f in files)
+                or {s.split(":")[0] for s in repo.locate(i)} & set(files)
+            ):
                 return f"{host} now fails: {i.text}", after, files
     return None, after, files
 
@@ -351,6 +383,9 @@ def fix_all(repo, hosts, report, opts):
             continue
         for attempt in range(1, ATTEMPTS + 1):
             said = ask_model(repo, issue, attempt, spots, hits, absent, history, opts)
+            git(repo.path, "add", "-A")
+            print(git(repo.path, "diff", "--cached", "-U1") or "(no edits)", flush=True)
+            print(".. checking the edit", flush=True)
             why, after, files = judge(repo, issue, state)
             if why is None:
                 same = all(
@@ -376,10 +411,6 @@ def fix_all(repo, hosts, report, opts):
                 done.add(issue.key)
                 state.update(after)
                 report.add("FIXED", issue, f"{', '.join(files)} ({note})")
-                print(
-                    git(repo.path, "show", "--format=", "-U1", "HEAD") + "\n",
-                    flush=True,
-                )
                 break
             if why.startswith("still there"):
                 left_over = repo.search(issue)[0]
@@ -387,6 +418,7 @@ def fix_all(repo, hosts, report, opts):
                     f" after you edited {', '.join(files)}. Lines that still matched:\n"
                     + "\n".join(left_over[:MAX_HITS])
                 )
+            print(f"UNDONE attempt {attempt}: {short(why, 400)}\n", flush=True)
             undo(repo)
             if said.startswith("opencode failed"):
                 sys.exit(report.now(said) or said)  # broken setup, not a hard warning
@@ -395,6 +427,136 @@ def fix_all(repo, hosts, report, opts):
             skipped[issue.key] = issue
             report.add("FAILED", issue, short(history[-1], 300))
     return state, group(state)
+
+
+# -------------------------------------------------- one step at a time (opencode)
+
+
+def drop_edits(repo, folder):
+    """Undo in the user's own checkout, but keep a copy of what was undone."""
+    git(repo.path, "add", "-A")
+    p = run(["git", "diff", "--cached", "--binary"], repo.path)
+    if p.stdout:
+        (folder / time.strftime("undone-%H%M%S.patch")).write_text(p.stdout)
+        git(repo.path, "reset", "-q", "--hard")
+
+
+def finish(repo, folder, st):
+    commits = git(repo.path, "rev-list", "--count", f"{st['base']}..HEAD")
+    (folder / "state.json").unlink()
+    if commits == "0":
+        git(repo.path, "switch", "-q", st["home"])
+        git(repo.path, "branch", "-D", st["branch"])
+        print(f"No fixes were kept. Back on {st['home']}.")
+    else:
+        print(
+            f"{commits} fix(es) on branch {st['branch']}, which is checked out now.\n"
+            f"  review: git log -p {st['home']}..{st['branch']}\n"
+            f"  keep:   git switch {st['home']} && git merge {st['branch']}\n"
+            f"  drop:   git switch {st['home']} && git branch -D {st['branch']}"
+        )
+
+
+def step(top, opts):
+    folder = Path(git(top, "rev-parse", "--absolute-git-dir")) / "nix-mend"
+    folder.mkdir(exist_ok=True)
+    saved, repo = folder / "state.json", Repo(top, opts.jobs)
+    st = json.loads(saved.read_text()) if saved.exists() else None
+    if st and git(top, "branch", "--show-current") != st["branch"]:
+        sys.exit(
+            f"The steps belong to branch {st['branch']}. Switch to it, then run nix-mend stop."
+        )
+    if opts.command == "stop":
+        if not st:
+            sys.exit("Nothing to stop.")
+        drop_edits(repo, folder)
+        return finish(repo, folder, st)
+    if st and opts.args and sorted(opts.args) != sorted(st["hosts"]):
+        sys.exit(
+            f"Already fixing {', '.join(st['hosts'])}. Finish that, or run nix-mend stop."
+        )
+    if not st:
+        if git(top, "status", "--porcelain"):
+            sys.exit("STOP: commit your changes first, then try again.")
+        home = git(top, "branch", "--show-current") or sys.exit(
+            "STOP: not on a branch."
+        )
+        st = {
+            "hosts": pick(repo, opts.args),
+            "home": home,
+            "cur": None,
+            "skipped": [],
+            "branch": time.strftime("nix-mend/%Y%m%d-%H%M%S"),
+            "base": git(top, "rev-parse", "HEAD"),
+        }
+        git(top, "switch", "-q", "-c", st["branch"])
+    cur = st["cur"]
+    if cur:
+        issue = Issue(cur["kind"], cur["text"])
+        issue.hosts = cur["hosts"]
+        why, _, files = judge(repo, issue, None)
+        if why is None:
+            git(
+                top,
+                "commit",
+                "-qm",
+                f"nix-mend: {short(issue.text, 60)}\n\n{issue.text}",
+            )
+            print(f"FIXED {short(issue.text)}\n      {', '.join(files)}")
+            cur = None
+        else:
+            if why.startswith("still there"):
+                why += ". Lines that still matched:\n" + "\n".join(
+                    repo.search(issue)[0][:MAX_HITS]
+                )
+            print(f"UNDONE attempt {cur['attempt']}: {short(why, 300)}")
+            drop_edits(repo, folder)
+            cur["history"].append(why)
+            cur["attempt"] += 1
+            if cur["attempt"] > ATTEMPTS:
+                print(f"FAILED {short(issue.text)}")
+                st["skipped"].append(list(issue.key))
+                cur = None
+    while not cur:
+        todo = [
+            i for i in group(repo.eval(st["hosts"])) if list(i.key) not in st["skipped"]
+        ]
+        if not todo:
+            print(f"DONE. {len(st['skipped'])} problem(s) could not be fixed.")
+            return finish(repo, folder, st)
+        issue = todo[0]
+        spots, (hits, absent) = repo.locate(issue), repo.search(issue)
+        if not spots and not hits and issue.kind == "warning":
+            print(f"UPSTREAM {short(issue.text)}\n      comes from a flake input")
+            st["skipped"].append(list(issue.key))
+            continue
+        print(f"{len(todo)} left. Next: {short(issue.text)}")
+        cur = {
+            "kind": issue.kind,
+            "text": issue.text,
+            "hosts": issue.hosts,
+            "attempt": 1,
+            "history": [],
+            "spots": spots,
+            "hits": hits,
+            "absent": absent,
+        }
+    (folder / "task.md").write_text(
+        prompt(
+            issue,
+            cur["attempt"],
+            cur["spots"],
+            cur["hits"],
+            cur["absent"],
+            cur["history"],
+        )
+        + "\n"
+    )
+    st["cur"] = cur
+    saved.write_text(json.dumps(st))
+    print(
+        f"NEXT: call nix-fixer (attempt {cur['attempt']} of {ATTEMPTS}), then run nix-mend step"
+    )
 
 
 # ----------------------------------------------------------------- releasing
@@ -521,7 +683,9 @@ def main():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    a.add_argument("command", choices=["check", "fix", "bump", "status", "wait"])
+    a.add_argument(
+        "command", choices=["check", "fix", "bump", "status", "wait", "step", "stop"]
+    )
     a.add_argument("args", nargs="*", help="hosts, or the release for bump")
     a.add_argument(
         "--repo", default=".", help="flake repo (default: current directory)"
@@ -534,6 +698,9 @@ def main():
         help="parallel evals (about 1-3 GB RAM each)",
     )
     a.add_argument("--model", "-m", help="provider/model, else the agent's own")
+    a.add_argument(
+        "--thinking", action="store_true", help="also show the model's thinking"
+    )
     a.add_argument("--timeout", type=int, default=15, help="minutes per attempt")
     a.add_argument("--force", action="store_true", help="bump even if warnings remain")
     a.add_argument(
@@ -576,6 +743,8 @@ def main():
         sys.exit(1 if issues else 0)
     if busy:
         sys.exit("Already running. See: nix-mend status")
+    if o.command in ("step", "stop"):
+        return step(top, o)
     if not shutil.which("opencode"):
         sys.exit("opencode is not on PATH")
     if o.bg:

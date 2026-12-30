@@ -43,11 +43,10 @@
   nixpkgs.config.permittedInsecurePackages = [
     "electron-39.8.10"
   ];
-
+  programs.tmux.enable = true;
   ### 2. The Logic
   environment.systemPackages = [
     # pkgs.expressvpn
-    pkgs.tmux
     pkgs.ferium
     pkgs.android-tools
     pkgs.virt-manager
