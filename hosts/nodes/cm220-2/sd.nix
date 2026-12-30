@@ -19,10 +19,10 @@
   # --- Logs to RAM -----------------------------------------------------
   # Storage=volatile keeps the journal in /run/log/journal (already tmpfs);
   # it never lands in /var/log/journal. RuntimeMaxUse caps the RAM ring.
-  services.journald.extraConfig = ''
-    Storage=volatile
-    RuntimeMaxUse=64M
-  '';
+  services.journald.settings.Journal = {
+    Storage = "volatile";
+    RuntimeMaxUse = "64M";
+  };
   # Coredumps default to /var/lib/systemd/coredump on disk — drop them.
   systemd.coredump.enable = lib.mkDefault false;
 
