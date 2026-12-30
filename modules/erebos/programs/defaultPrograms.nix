@@ -4,7 +4,7 @@
   ...
 }: let
   unstable = import inputs.nixpkgs-unstable {
-    inherit (pkgs) system;
+    inherit (pkgs.stdenv.hostPlatform) system;
     config.allowUnfree = true;
   };
 in {
@@ -16,7 +16,7 @@ in {
     pkgs.obsidian
     pkgs.git
     pkgs.kitty
-    pkgs.xorg.xrdb
+    pkgs.xrdb
     pkgs.orca-slicer
     pkgs.gnome-disk-utility
     pkgs.nautilus

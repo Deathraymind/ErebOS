@@ -141,7 +141,7 @@ in {
             enable = true;
             max-scroll-amount = "10%";
           };
-          warp-mouse-to-focus = true;
+          warp-mouse-to-focus.enable = true;
         };
 
         outputs = {

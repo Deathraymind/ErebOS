@@ -5,11 +5,14 @@
   nix-mend fix   [HOST...]            fix them one by one on a new git branch
   nix-mend bump  [XX.YY] [--force]    fix everything, then move to a new release
   nix-mend status                     show the report from the last/current run
+  nix-mend wait                       wait for a --bg run to end, then show it
 
-The script owns the loop: evaluate, retry, revert, commit. The model gets one
-warning per call, in a fresh session, and can only edit .nix files.
+The script owns the loop: evaluate, search, retry, revert, commit. The model gets
+one warning per call, in a fresh session, with every line that uses the old name
+already found for it. It can only edit .nix files.
 All edits happen in a separate git worktree. Your checkout is never touched.
 """
+
 import argparse
 import fcntl
 import os
@@ -22,11 +25,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ATTEMPTS = 3
-MAX_ISSUES = 200                # safety stop, not a target
+MAX_ISSUES = 200  # safety stop, not a target
+MAX_HITS = 20  # search results given to the model
 VERSION = r"\d\d\.(?:05|11)"
 WARN = re.compile(r"^(?:trace: )?(?:evaluation )?warning: ")
-NOISE = re.compile(r"^(warning|trace|error|evaluation warning|building|copying|"
-                   r"fetching|unpacking|downloading|these|this) ?|^/nix/store|^\s*$")
+NOISE = re.compile(
+    r"^(warning|trace|error|evaluation warning|building|copying|"
+    r"fetching|unpacking|downloading|these|this) ?|^/nix/store|^\s*$"
+)
 
 
 def run(cmd, cwd, **kw):
@@ -42,10 +48,11 @@ def git(cwd, *args):
 
 def short(text, n=170):
     text = " ".join(text.split())
-    return text if len(text) <= n else text[:n - 1] + "…"
+    return text if len(text) <= n else text[: n - 1] + "…"
 
 
 # ---------------------------------------------------------------- evaluating
+
 
 class Issue:
     def __init__(self, kind, text):
@@ -53,7 +60,10 @@ class Issue:
         lines = text.splitlines() or [""]
         first = lines[0] if len(lines[0]) > 30 else " ".join(lines[:2])
         # Line numbers shift when files are edited, so they can't be identity.
-        self.key = (kind, re.sub(r":\d+(:\d+)?", "", first if kind == "warning" else text))
+        self.key = (
+            kind,
+            re.sub(r":\d+(:\d+)?", "", first if kind == "warning" else text),
+        )
 
 
 class Repo:
@@ -61,38 +71,61 @@ class Repo:
         self.path, self.jobs = Path(path), jobs
 
     def nix(self, *args):
-        return run(["nix", "--extra-experimental-features", "nix-command flakes",
-                    *args], self.path)
+        return run(
+            ["nix", "--extra-experimental-features", "nix-command flakes", *args],
+            self.path,
+        )
 
     def hosts(self):
-        p = self.nix("eval", "--raw", ".#nixosConfigurations", "--apply",
-                     'c: builtins.concatStringsSep "\\n" (builtins.attrNames c)')
+        p = self.nix(
+            "eval",
+            "--raw",
+            ".#nixosConfigurations",
+            "--apply",
+            'c: builtins.concatStringsSep "\\n" (builtins.attrNames c)',
+        )
         if p.returncode:
             sys.exit("Can't list nixosConfigurations:\n" + p.stderr[-2000:])
         return p.stdout.split()
 
     def prefixes(self):
         """How Nix names this repo's own files in its messages."""
-        p = self.nix("eval", "--raw", "--impure", "--expr",
-                     f'toString (builtins.getFlake "git+file://{self.path}")')
+        p = self.nix(
+            "eval",
+            "--raw",
+            "--impure",
+            "--expr",
+            f'toString (builtins.getFlake "git+file://{self.path}")',
+        )
         return [x for x in (p.stdout.strip(), str(self.path)) if x]
 
     def clean(self, text):
         for pre in self.own:
             text = text.replace(pre + "/", "")
         # Traces show this repo as «git+file:///path?...»/file.nix
-        return re.sub(r"«git\+file://" + re.escape(str(self.path)) + r"[^»]*»/", "", text)
+        return re.sub(
+            r"«git\+file://" + re.escape(str(self.path)) + r"[^»]*»/", "", text
+        )
 
     def raw(self, host, *extra):
         # The eval cache swallows warnings on repeat runs, so it must be off.
-        return self.nix("eval", "--raw", "--no-eval-cache", *extra,
-                        f'.#nixosConfigurations."{host}".config.system.build.toplevel.drvPath')
+        return self.nix(
+            "eval",
+            "--raw",
+            "--no-eval-cache",
+            *extra,
+            f'.#nixosConfigurations."{host}".config.system.build.toplevel.drvPath',
+        )
 
     def eval_host(self, host):
         p = self.raw(host)
         issues, cur = [], None
         for line in self.clean(p.stderr).splitlines():
-            if WARN.match(line) and "evaluation warning:" in line or line.startswith("trace: warning:"):
+            if (
+                WARN.match(line)
+                and "evaluation warning:" in line
+                or line.startswith("trace: warning:")
+            ):
                 cur = [WARN.sub("", line)]
                 issues.append(cur)
             elif cur is not None and not NOISE.match(line):
@@ -101,7 +134,7 @@ class Repo:
                 cur = None
         found = [Issue("warning", "\n".join(i)) for i in issues]
         if p.returncode:
-            err = self.clean(p.stderr).split("error: ")[-1].strip()
+            err = re.split(r"error:\s", self.clean(p.stderr))[-1].strip()
             found.insert(0, Issue("error", err))
         return {"issues": found, "drv": p.stdout.strip()}
 
@@ -118,7 +151,9 @@ class Repo:
             extra += ["--option", "abort-on-warn", "true"]
         trace = self.clean(self.raw(issue.hosts[0], *extra).stderr)
         # abort-on-warn stops at the FIRST warning; only trust it if that's ours.
-        if issue.kind == "error" or issue.key[1][:80] in re.sub(r":\d+(:\d+)?", "", trace):
+        if issue.kind == "error" or issue.key[1][:80] in re.sub(
+            r":\d+(:\d+)?", "", trace
+        ):
             spots += reversed(re.findall(r"at ([\w./+-]+\.nix):(\d+)", trace))
         seen = {}
         for f, n in spots:
@@ -126,14 +161,73 @@ class Repo:
                 seen.setdefault(f"{f}:{n}" if n else f)
         return list(seen)[:6]
 
+    def grep(self, *words, files=()):
+        """Lines in this repo's .nix files with any of these words: [(file, line, code)]"""
+        p = run(
+            [
+                "git",
+                "grep",
+                "-nwF",
+                *[x for w in words for x in ("-e", w)],
+                "--",
+                *(files or ["*.nix"]),
+            ],
+            self.path,
+        )
+        hits = [x.split(":", 2) for x in p.stdout.splitlines()]
+        return [
+            (f, n, code.strip())
+            for f, n, code in hits
+            if not code.strip().startswith("#")
+        ]
 
-    def upstream(self, issue, spots):
-        """True if the old name appears nowhere here, so an input must own it."""
-        name = re.search(r"[`'\"]([\w.-]+)['\"`]", issue.text)
-        if spots or not name or issue.kind == "error":
-            return False
-        return run(["git", "grep", "-qwF", name[1].split(".")[-1], "--", "*.nix"],
-                   self.path).returncode == 1
+    def search(self, issue):
+        """Every place that uses the old name: (lines found, names not set anywhere)."""
+        found, absent = {}, []
+        for name in old_names(issue.text):
+            parts = name.split(".")
+            here = [p for p in parts if self.grep(p)]
+            if len(parts) > 1 and parts[-1] not in here:
+                absent.append(name)
+            if not here:
+                continue
+            if len(parts) == 1:
+                hits = self.grep(name)
+                if len(hits) > MAX_HITS:  # a common word, such as "system"
+                    hits = [h for h in hits if re.search(r"\bpkgs\b", h[2])] or hits
+            else:
+                # Nix splits a.b.c over several lines, so find the files that have
+                # all the parts, then the lines with the last and the rarest part.
+                files = []
+                while here and not files:
+                    sets = [{h[0] for h in self.grep(p)} for p in here[-3:]]
+                    files = sorted(set.intersection(*sets))
+                    if not files:
+                        here = here[1:]
+                per = {p: self.grep(p, files=files) for p in here[-3:]}
+                hits = min(reversed(per.values()), key=len)  # ties: the deepest part
+                last = per[here[-1]]
+                hits = hits + (last if len(last) <= MAX_HITS // 2 else [])
+            for h in hits:
+                found.setdefault(h)
+        lines = sorted(found, key=lambda h: (h[0], int(h[1])))
+        return [f"{f}:{n}: {code[:140]}" for f, n, code in lines], absent
+
+
+def old_names(text):
+    """The names a message complains about, without the ones it recommends."""
+    text = re.sub(r"/[\w./+-]+|[\w./+-]+\.nix\b", " ", text)  # file paths
+    head = re.split(
+        r"renamed to|replaced by|\b[Uu]se |has changed|[Dd]eclare |instead", text
+    )[0]
+    names = re.findall(r"[`'\"]([A-Za-z][\w.-]*)['\"`]", head)
+    names = names or re.findall(r"\b[A-Za-z][\w-]*(?:\.[\w-]+)+", head)
+    out = []
+    for n in names:
+        n = re.sub(r"^home-manager\.users\.[\w-]+\.|^config\.", "", n).strip(".")
+        if n and n not in out:
+            out.append(n)
+    return out[:5]
 
 
 def group(state):
@@ -149,24 +243,50 @@ def group(state):
 
 # -------------------------------------------------------------------- fixing
 
-def ask_model(repo, issue, attempt, spots, history, opts):
-    msg = [f"Fix this NixOS evaluation {issue.kind}:", "", issue.text[:2000], "",
-           "Hosts: " + ", ".join(issue.hosts)]
-    msg.append("Start here: " + ", ".join(spots) if spots else
-               "Nix gave no location in this repo. Grep for the old name. If nothing "
-               "matches, it comes from a flake input: edit nothing and reply UPSTREAM.")
+
+def ask_model(repo, issue, attempt, spots, hits, absent, history, opts):
+    msg = [f"Fix this NixOS evaluation {issue.kind}:", "", issue.text[:2000]]
+    if spots:
+        msg += ["", "Nix points at: " + ", ".join(spots)]
+    if hits:
+        msg += [
+            "",
+            "Every line in this repo that may use the old name. Check each one "
+            "and fix all that apply:",
+            *hits[:MAX_HITS],
+        ]
+        if len(hits) > MAX_HITS:
+            msg.append(f"({len(hits) - MAX_HITS} more, grep for them)")
+    if absent:
+        msg += [
+            "",
+            "Not set anywhere in this repo: " + ", ".join(absent) + ". If the "
+            "message wants it set, add it next to the related lines above.",
+        ]
     for n, why in enumerate(history, 1):
         msg += ["", f"Attempt {n} was undone. Result: {why[:1200]}"]
     if attempt == ATTEMPTS:
-        msg += ["", "Two attempts failed. Before editing, search the web for the exact "
-                    "message plus 'nixos', and read what replaced it."]
-    cmd = ["opencode", "run", "--agent", "nix-fixer", "--dir", str(repo.path)]
+        msg += [
+            "",
+            "Two attempts failed. Before editing, search the web for the exact "
+            "message plus 'nixos', and read what replaced it.",
+        ]
+    cmd = ["opencode", "run", "--agent", "nix-fixer"]  # works in cwd, set below
     if opts.model:
         cmd += ["--model", opts.model]
-    env = {**os.environ, "OPENCODE_ENABLE_EXA": "1"}    # turns on websearch
+    env = {
+        **os.environ,
+        "PWD": str(repo.path),
+        "OPENCODE_ENABLE_EXA": "1",
+    }  # turns on websearch
     try:
-        p = run([*cmd, "\n".join(msg)], repo.path, env=env,
-                timeout=opts.timeout * 60, stdin=subprocess.DEVNULL)
+        p = run(
+            [*cmd, "\n".join(msg)],
+            repo.path,
+            env=env,
+            timeout=opts.timeout * 60,
+            stdin=subprocess.DEVNULL,
+        )
     except subprocess.TimeoutExpired:
         return f"model hit the {opts.timeout} minute limit"
     if p.returncode:
@@ -222,29 +342,50 @@ def fix_all(repo, hosts, report, opts):
         issue, history = todo[0], []
         report.now(f"{len(todo)} left. Working on: {short(issue.text)}")
         spots = repo.locate(issue)
-        if repo.upstream(issue, spots):
+        hits, absent = repo.search(issue)
+        if not spots and not hits and issue.kind == "warning":
             skipped[issue.key] = issue
-            report.add("UPSTREAM", issue, "comes from a flake input, nothing here to edit")
+            report.add(
+                "UPSTREAM", issue, "comes from a flake input, nothing here to edit"
+            )
             continue
         for attempt in range(1, ATTEMPTS + 1):
-            said = ask_model(repo, issue, attempt, spots, history, opts)
+            said = ask_model(repo, issue, attempt, spots, hits, absent, history, opts)
             why, after, files = judge(repo, issue, state)
             if why is None:
-                same = all(after[h]["drv"] and after[h]["drv"] == state[h]["drv"]
-                           for h in issue.hosts)
-                note = ("system is byte-identical" if same else
-                        "fixes an error, so review it" if issue.kind == "error" else
-                        "REVIEW: this changes the built system")
-                git(repo.path, "commit", "-qm",
+                same = all(
+                    after[h]["drv"] and after[h]["drv"] == state[h]["drv"]
+                    for h in issue.hosts
+                )
+                note = (
+                    "system is byte-identical"
+                    if same
+                    else (
+                        "fixes an error, so review it"
+                        if issue.kind == "error"
+                        else "REVIEW: this changes the built system"
+                    )
+                )
+                git(
+                    repo.path,
+                    "commit",
+                    "-qm",
                     f"nix-mend: {short(issue.text, 60)}\n\n{issue.text}\n\n"
-                    f"Hosts: {', '.join(issue.hosts)}\nResult: {note}")
+                    f"Hosts: {', '.join(issue.hosts)}\nResult: {note}",
+                )
                 done.add(issue.key)
                 state.update(after)
                 report.add("FIXED", issue, f"{', '.join(files)} ({note})")
                 break
+            if why.startswith("still there"):
+                left_over = repo.search(issue)[0]
+                why += (
+                    f" after you edited {', '.join(files)}. Lines that still matched:\n"
+                    + "\n".join(left_over[:MAX_HITS])
+                )
             undo(repo)
             if said.startswith("opencode failed"):
-                sys.exit(report.now(said) or said)      # broken setup, not a hard warning
+                sys.exit(report.now(said) or said)  # broken setup, not a hard warning
             history.append(f"{why}. You said: {short(said, 300)}" if not files else why)
         else:
             skipped[issue.key] = issue
@@ -254,11 +395,17 @@ def fix_all(repo, hosts, report, opts):
 
 # ----------------------------------------------------------------- releasing
 
+
 def newest_release():
-    p = run(["git", "ls-remote", "--heads", "https://github.com/NixOS/nixpkgs", "nixos-*"], "/")
+    p = run(
+        ["git", "ls-remote", "--heads", "https://github.com/NixOS/nixpkgs", "nixos-*"],
+        "/",
+    )
     found = re.findall(rf"refs/heads/nixos-({VERSION})$", p.stdout, re.M)
     if not found:
-        sys.exit("Couldn't look up the newest release. Pass it, e.g. nix-mend bump 26.11")
+        sys.exit(
+            "Couldn't look up the newest release. Pass it, e.g. nix-mend bump 26.11"
+        )
     return max(found)
 
 
@@ -270,12 +417,22 @@ def bump_inputs(repo, target):
         old, new = m[0], m[1] + target
         if m[2] >= target:
             return old
-        line = text[text.rfind("\n", 0, m.start()) + 1:text.find("\n", m.end())]
-        gh = re.search(r"github:([\w.-]+/[\w.-]+)/" + re.escape(old) + r"(-[\w]+)?", line)
+        line = text[text.rfind("\n", 0, m.start()) + 1 : text.find("\n", m.end())]
+        gh = re.search(
+            r"github:([\w.-]+/[\w.-]+)/" + re.escape(old) + r"(-[\w]+)?", line
+        )
         if gh:
             branch = new + (gh[2] or "")
-            if not run(["git", "ls-remote", "--heads", f"https://github.com/{gh[1]}",
-                        f"refs/heads/{branch}"], "/").stdout:
+            if not run(
+                [
+                    "git",
+                    "ls-remote",
+                    "--heads",
+                    f"https://github.com/{gh[1]}",
+                    f"refs/heads/{branch}",
+                ],
+                "/",
+            ).stdout:
                 missing.append(f"{gh[1]} has no {branch} branch")
         changed.append(f"{old} -> {new}")
         return new
@@ -288,7 +445,7 @@ def bump_inputs(repo, target):
     if not changed:
         return []
     flake.write_text(new)
-    p = repo.nix("flake", "lock")           # relocks only inputs whose URL changed
+    p = repo.nix("flake", "lock")  # relocks only inputs whose URL changed
     if p.returncode:
         sys.exit("nix flake lock failed:\n" + p.stderr[-1500:])
     git(repo.path, "commit", "-qam", f"nix-mend: move to {target}")
@@ -296,6 +453,7 @@ def bump_inputs(repo, target):
 
 
 # ----------------------------------------------------------------- reporting
+
 
 class Report:
     def __init__(self, path):
@@ -316,7 +474,9 @@ class Report:
         self.save()
 
     def add(self, verdict, issue, note):
-        self.say(f"{verdict} [{', '.join(issue.hosts)}] {short(issue.text)}\n       {note}")
+        self.say(
+            f"{verdict} [{', '.join(issue.hosts)}] {short(issue.text)}\n       {note}"
+        )
 
 
 def show(issues, total):
@@ -335,20 +495,37 @@ def pick(repo, wanted):
 
 
 def main():
-    a = argparse.ArgumentParser(prog="nix-mend", description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("command", choices=["check", "fix", "bump", "status"])
+    a = argparse.ArgumentParser(
+        prog="nix-mend",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    a.add_argument("command", choices=["check", "fix", "bump", "status", "wait"])
     a.add_argument("args", nargs="*", help="hosts, or the release for bump")
-    a.add_argument("--repo", default=".", help="flake repo (default: current directory)")
-    a.add_argument("--jobs", "-j", type=int, default=3, help="parallel evals (about 1-3 GB RAM each)")
+    a.add_argument(
+        "--repo", default=".", help="flake repo (default: current directory)"
+    )
+    a.add_argument(
+        "--jobs",
+        "-j",
+        type=int,
+        default=3,
+        help="parallel evals (about 1-3 GB RAM each)",
+    )
     a.add_argument("--model", "-m", help="provider/model, else the agent's own")
     a.add_argument("--timeout", type=int, default=15, help="minutes per attempt")
     a.add_argument("--force", action="store_true", help="bump even if warnings remain")
-    a.add_argument("--bg", action="store_true", help="run in the background, then use status")
+    a.add_argument(
+        "--bg", action="store_true", help="run in the background, then use status"
+    )
     o = a.parse_intermixed_args()
 
     top = Path(git(o.repo, "rev-parse", "--show-toplevel"))
-    data = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "nix-mend" / top.name
+    data = (
+        Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+        / "nix-mend"
+        / top.name
+    )
     data.mkdir(parents=True, exist_ok=True)
     report_file, log = data / "report.txt", data / "log.txt"
 
@@ -359,7 +536,11 @@ def main():
     except OSError:
         busy = True
 
-    if o.command == "status":
+    if o.command == "wait":
+        time.sleep(3)  # let a run that was just started take the lock
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        busy = False
+    if o.command in ("status", "wait"):
         print("RUNNING" if busy else "NOT RUNNING")
         print(report_file.read_text() if report_file.exists() else "No runs yet.")
         return
@@ -375,10 +556,14 @@ def main():
         sys.exit("opencode is not on PATH")
     if o.bg:
         lock.close()
-        subprocess.Popen([sys.argv[0], *[x for x in sys.argv[1:] if x != "--bg"]],
-                         stdin=subprocess.DEVNULL, stdout=open(log, "w"),
-                         stderr=subprocess.STDOUT, start_new_session=True)
-        print("Started. Progress: nix-mend status")
+        subprocess.Popen(
+            [sys.argv[0], *[x for x in sys.argv[1:] if x != "--bg"]],
+            stdin=subprocess.DEVNULL,
+            stdout=open(log, "w"),
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        print("Started. Progress: nix-mend status. Block until done: nix-mend wait")
         return
 
     target = None
@@ -392,7 +577,9 @@ def main():
     base = git(top, "rev-parse", "HEAD")
     report = Report(report_file)
     if git(top, "status", "--porcelain"):
-        report.say("NOTE: uncommitted changes in your checkout are NOT included in this run.")
+        report.say(
+            "NOTE: uncommitted changes in your checkout are NOT included in this run."
+        )
     git(top, "worktree", "add", "-q", "-b", branch, str(tree), "HEAD")
     try:
         repo = Repo(tree, o.jobs)
@@ -401,27 +588,37 @@ def main():
         state, left = fix_all(repo, hosts, report, o)
         if target:
             if left and not o.force:
-                report.say(f"BLOCKED: not moving to {target}, {len(left)} problem(s) left. "
-                           "Fix them, or rerun with --force.")
+                report.say(
+                    f"BLOCKED: not moving to {target}, {len(left)} problem(s) left. "
+                    "Fix them, or rerun with --force."
+                )
             else:
                 changed = bump_inputs(repo, target)
-                report.say("BUMPED " + (", ".join(changed) or f"nothing, already on {target}"))
+                report.say(
+                    "BUMPED " + (", ".join(changed) or f"nothing, already on {target}")
+                )
                 if changed:
                     state, left = fix_all(repo, hosts, report, o)
         # A shared module may be used by hosts that weren't part of this run.
         rest = [h for h in every if h not in hosts]
         if rest and git(tree, "rev-parse", "HEAD") != base:
-            report.now("checking the other hosts still evaluate")
+            report.now(
+                "checking the other hosts still evaluate"
+            )  # may predate this run
             for i in group(repo.eval(rest)):
                 if i.kind == "error":
-                    report.say(f"BROKEN? [{', '.join(i.hosts)}] {short(i.text, 300)}")
+                    report.say(
+                        f"BROKEN (maybe already before this run) [{', '.join(i.hosts)}] {short(i.text, 300)}"
+                    )
         for h in hosts:
             n = len(state[h]["issues"])
             report.say(f"{'ok  ' if not n else 'LEFT'} {h}" + (f" ({n})" if n else ""))
         commits = git(tree, "rev-list", "--count", f"{base}..HEAD")
         if commits != "0":
-            report.say(f"{commits} commit(s) on {branch}\n  review: git log -p {base[:8]}..{branch}"
-                       f"\n  keep:   git merge {branch}\n  drop:   git branch -D {branch}")
+            report.say(
+                f"{commits} commit(s) on {branch}\n  review: git log -p {base[:8]}..{branch}"
+                f"\n  keep:   git merge {branch}\n  drop:   git branch -D {branch}"
+            )
         report.now(f"finished, {len(left)} problem(s) left")
     except SystemExit as e:
         report.now(f"stopped: {e}")

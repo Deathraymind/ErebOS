@@ -19,7 +19,7 @@ in {
   environment.systemPackages = [
     # This pulls the exact 'ErebOS' package you were running
     # and installs it as 'nvim' on your system path.
-    inputs.herdr.packages.${pkgs.system}.default
+    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
     pkgs.hyprpaper
     pkgs.hyprshot
     pkgs.sbctl

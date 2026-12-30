@@ -6,7 +6,7 @@
   ...
 }: let
   unstable = import inputs.nixpkgs-unstable {
-    inherit (pkgs) system;
+    inherit (pkgs.stdenv.hostPlatform) system;
     config.allowUnfree = true;
   };
 
@@ -33,6 +33,8 @@
   inactiveFg = "#${c.base04}"; # unselected tab text
   urlbarFocus = "#${c.base01}"; # urlbar bg when focused
 in {
+  stylix.targets.firefox.profileNames = [ "default" ];
+
   programs.firefox = {
     enable = true;
     package = unstable.firefox;

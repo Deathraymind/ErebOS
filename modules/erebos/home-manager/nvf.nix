@@ -6,7 +6,7 @@
   ...
 }: {
   # 1. FIXED: Import the standard default Home Manager module
-  imports = [inputs.nvf.homeManagerModules.default];
+  imports = [inputs.nvf.homeModules.default];
 
   # Global lazygit for your standard terminal
   programs.lazygit = {
@@ -116,7 +116,7 @@
 
       statusline.lualine = {
         enable = true;
-        theme = "auto";
+        setupOpts.options.theme = "auto";
       };
       theme = {
         enable = true;
