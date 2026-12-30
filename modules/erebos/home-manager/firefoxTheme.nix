@@ -38,6 +38,7 @@ in {
   programs.firefox = {
     enable = true;
     package = unstable.firefox;
+    configPath = ".mozilla/firefox";
 
     profiles.default = {
       id = 0;
