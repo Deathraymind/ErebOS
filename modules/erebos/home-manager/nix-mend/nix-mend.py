@@ -221,9 +221,12 @@ class Repo:
 
 def old_names(text):
     """The names a message complains about, without the ones it recommends."""
+    parts = re.split(r"\n\s*- ", text)
+    if text.startswith("Failed assertions") and len(parts) > 2:  # several in one
+        return list(dict.fromkeys(n for p in parts[1:] for n in old_names(p)))[:8]
     text = re.sub(r"/[\w./+-]+|[\w./+-]+\.nix\b", " ", text)  # file paths
     head = re.split(
-        r"renamed to|replaced by|\b[Uu]se |has changed|[Dd]eclare |instead", text
+        r"renamed to|replaced by|\b[Uu]se\s|has changed|[Dd]eclare |instead", text
     )[0]
     names = re.findall(r"[`'\"]([A-Za-z][\w.-]*)['\"`]", head)
     names = names or re.findall(r"\b[A-Za-z][\w-]*(?:\.[\w-]+)+", head)

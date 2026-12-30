@@ -36,6 +36,13 @@ no warning or error message after that, do nothing and reply: NO WARNING GIVEN.
 
 Rules:
 
+- Decide fast. Take the first approach that keeps behaviour the same, and edit.
+  Do not go back over approaches you already rejected. nix-mend tests your edit
+  and undoes it if it is wrong, so trying is cheaper than being sure.
+- If a removed option was set in several files and its replacement takes only
+  one value, declare a small option under `options.ErebOS`, set it in those
+  files, and build the one value from it. That is allowed and counts as a small
+  edit.
 - Keep behaviour the same. Move the value to its new name. Never delete a
   setting to silence a warning, unless the message says it has no effect.
 - If a default changed, set the old value explicitly.
