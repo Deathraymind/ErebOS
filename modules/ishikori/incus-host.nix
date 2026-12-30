@@ -55,52 +55,8 @@
     #  and the API/UI still work once core.https_address is set.)
     ui.enable = true;
 
-    preseed = {
-      config = {
-        # Expose the API + UI on the LAN. Without this, incus is
-        # local-socket only and you get no web UI.
-        "core.https_address" = ":8443";
-      };
-
-      # ZFS storage pool named "default", living in a dataset Incus
-      # creates and owns under your existing vmpool. Keeping it in a
-      # dedicated child dataset means the zpool stays yours -- Incus
-      # manages vmpool/incus, you manage the rest.
-      storage_pools = [
-        {
-          name = "default";
-          driver = "zfs";
-          config = {
-            source = "vmpool/incus";
-          };
-        }
-      ];
-
-      # No Incus-managed network here: instances use the HOST br0 bridge
-      # (defined above) via the profile's nic device, so they're on the
-      # real LAN. (If you ever want an isolated NAT network instead, you'd
-      # add a `networks` entry of type bridge and point the nic at it.)
-      networks = [];
-
-      profiles = [
-        {
-          name = "default";
-          devices = {
-            root = {
-              type = "disk";
-              path = "/";
-              pool = "default";
-            };
-            eth0 = {
-              type = "nic";
-              name = "eth0";
-              nictype = "bridged";
-              parent = "br0";
-            };
-          };
-        }
-      ];
-    };
+    # ZFS storage pool named "default", living in a dataset Incus
+    # creates an
   };
   ############################################################
   ## SSH / Nix
