@@ -127,6 +127,7 @@
         ./hosts/nodes/node1/default.nix
         ./modules/common/networking.nix
         ./modules/common/teleport.nix
+        ./modules/common/deploy-access.nix
         inputs.sops-nix.nixosModules.sops
       ];
       specialArgs = {

@@ -5,6 +5,7 @@
   nix-mend fix   [HOST...]            fix them one by one on a new git branch
   nix-mend bump  [XX.YY] [--force]    fix everything, then move to a new release
   nix-mend step  [HOST...]            one step of a fix, for use inside opencode
+  nix-mend merge                      merge the finished steps into your branch
   nix-mend stop                       cancel the steps and go back to your branch
   nix-mend status                     show the report from the last/current run
   nix-mend wait                       follow a --bg run live, with diffs, until it ends
@@ -446,18 +447,44 @@ def drop_edits(repo, folder):
 
 def finish(repo, folder, st):
     commits = git(repo.path, "rev-list", "--count", f"{st['base']}..HEAD")
-    (folder / "state.json").unlink()
+    (folder / "state.json").unlink(
+        missing_ok=True
+    )  # not there if nothing needed fixing
     if commits == "0":
         git(repo.path, "switch", "-q", st["home"])
         git(repo.path, "branch", "-D", st["branch"])
         print(f"No fixes were kept. Back on {st['home']}.")
     else:
+        (folder / "finished.json").write_text(
+            json.dumps({k: st[k] for k in ("home", "branch")})
+        )
         print(
-            f"{commits} fix(es) on branch {st['branch']}, which is checked out now.\n"
+            f"MERGE? {commits} fix(es) on branch {st['branch']}, not in {st['home']} yet.\n"
             f"  review: git log -p {st['home']}..{st['branch']}\n"
-            f"  keep:   git switch {st['home']} && git merge {st['branch']}\n"
+            f"  keep:   nix-mend merge\n"
             f"  drop:   git switch {st['home']} && git branch -D {st['branch']}"
         )
+
+
+def merge(top, folder):
+    note = folder / "finished.json"
+    if (folder / "state.json").exists():
+        sys.exit("STOP: still fixing. Finish the steps or run nix-mend stop first.")
+    if not note.exists():
+        sys.exit("STOP: nothing to merge.")
+    if git(top, "status", "--porcelain"):
+        sys.exit("STOP: there are uncommitted changes. Commit or undo them first.")
+    st = json.loads(note.read_text())
+    git(top, "switch", "-q", st["home"])
+    p = run(["git", "merge", "--no-edit", st["branch"]], top)
+    if p.returncode:
+        run(["git", "merge", "--abort"], top)
+        sys.exit(
+            f"STOP: merging into {st['home']} failed, nothing was changed:\n{p.stdout}{p.stderr}"
+        )
+    git(top, "branch", "-d", st["branch"])
+    note.unlink()
+    print(f"MERGED {st['branch']} into {st['home']}. Not pushed yet.")
 
 
 def step(top, opts):
@@ -465,25 +492,39 @@ def step(top, opts):
     folder.mkdir(exist_ok=True)
     saved, repo = folder / "state.json", Repo(top, opts.jobs)
     st = json.loads(saved.read_text()) if saved.exists() else None
-    if st and git(top, "branch", "--show-current") != st["branch"]:
+    if opts.command == "merge":
+        return merge(top, folder)
+    here = git(top, "branch", "--show-current")
+    if st and here != st["branch"] and opts.command == "stop":
+        saved.unlink()
+        print(
+            f"Stopped. You are on {here}, so your files were left alone. Any fixes already "
+            f"kept are on {st['branch']}."
+        )
+        return
+    if st and here != st["branch"]:
         sys.exit(
-            f"The steps belong to branch {st['branch']}. Switch to it, then run nix-mend stop."
+            f"The steps belong to branch {st['branch']}. You are on {here}. "
+            "To forget them, run nix-mend stop."
         )
     if opts.command == "stop":
         if not st:
             sys.exit("Nothing to stop.")
         drop_edits(repo, folder)
         return finish(repo, folder, st)
-    if st and opts.args and sorted(opts.args) != sorted(st["hosts"]):
+    if st and opts.args and sorted(pick(repo, opts.args)) != sorted(st["hosts"]):
         sys.exit(
             f"Already fixing {', '.join(st['hosts'])}. Finish that, or run nix-mend stop."
         )
     if not st:
         if git(top, "status", "--porcelain"):
             sys.exit("STOP: commit your changes first, then try again.")
-        home = git(top, "branch", "--show-current") or sys.exit(
-            "STOP: not on a branch."
-        )
+        home = here or sys.exit("STOP: not on a branch.")
+        if home.startswith("nix-mend/"):
+            sys.exit(
+                f"STOP: {home} holds earlier fixes. Run nix-mend merge first, or "
+                "switch to your main branch."
+            )
         st = {
             "hosts": pick(repo, opts.args),
             "home": home,
@@ -674,6 +715,15 @@ def follow(log, lock):
 
 def pick(repo, wanted):
     known = repo.hosts()
+    plain = {re.sub(r"[^a-z0-9]", "", h.lower()): h for h in known}
+    joined = plain.get(
+        re.sub(r"[^a-z0-9]", "", "".join(wanted).lower())
+    )  # "node 1" is node1
+    wanted = (
+        [joined]
+        if joined
+        else [plain.get(re.sub(r"[^a-z0-9]", "", w.lower()), w) for w in wanted]
+    )
     unknown = set(wanted) - set(known)
     if unknown:
         sys.exit(f"No such host: {', '.join(unknown)}. Hosts: {', '.join(known)}")
@@ -687,7 +737,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     a.add_argument(
-        "command", choices=["check", "fix", "bump", "status", "wait", "step", "stop"]
+        "command",
+        choices=["check", "fix", "bump", "status", "wait", "step", "stop", "merge"],
     )
     a.add_argument("args", nargs="*", help="hosts, or the release for bump")
     a.add_argument(
@@ -746,7 +797,7 @@ def main():
         sys.exit(1 if issues else 0)
     if busy:
         sys.exit("Already running. See: nix-mend status")
-    if o.command in ("step", "stop"):
+    if o.command in ("step", "stop", "merge"):
         return step(top, o)
     if not shutil.which("opencode"):
         sys.exit("opencode is not on PATH")
