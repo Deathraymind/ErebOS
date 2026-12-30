@@ -5,7 +5,7 @@
   nix-mend fix   [HOST...]            fix them one by one on a new git branch
   nix-mend bump  [XX.YY] [--force]    fix everything, then move to a new release
   nix-mend status                     show the report from the last/current run
-  nix-mend wait                       wait for a --bg run to end, then show it
+  nix-mend wait                       follow a --bg run live, with diffs, until it ends
 
 The script owns the loop: evaluate, search, retry, revert, commit. The model gets
 one warning per call, in a fresh session, with every line that uses the old name
@@ -376,6 +376,10 @@ def fix_all(repo, hosts, report, opts):
                 done.add(issue.key)
                 state.update(after)
                 report.add("FIXED", issue, f"{', '.join(files)} ({note})")
+                print(
+                    git(repo.path, "show", "--format=", "-U1", "HEAD") + "\n",
+                    flush=True,
+                )
                 break
             if why.startswith("still there"):
                 left_over = repo.search(issue)[0]
@@ -486,6 +490,23 @@ def show(issues, total):
         print(f"{n}. {i.kind.upper()} [{', '.join(i.hosts)}]\n   {short(i.text, 300)}")
 
 
+def follow(log, lock):
+    """Print the log as it grows, until the run lets go of the lock."""
+    with open(log) as f:
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                ended = True
+            except OSError:
+                ended = False
+            print(
+                f.read(), end="", flush=True
+            )  # after the check, so the end isn't missed
+            if ended:
+                return
+            time.sleep(1)
+
+
 def pick(repo, wanted):
     known = repo.hosts()
     unknown = set(wanted) - set(known)
@@ -538,6 +559,9 @@ def main():
 
     if o.command == "wait":
         time.sleep(3)  # let a run that was just started take the lock
+        if log.exists():
+            follow(log, lock)
+            return
         fcntl.flock(lock, fcntl.LOCK_EX)
         busy = False
     if o.command in ("status", "wait"):
@@ -562,10 +586,13 @@ def main():
             stdout=open(log, "w"),
             stderr=subprocess.STDOUT,
             start_new_session=True,
+            env={**os.environ, "NIX_MEND_BG": "1"},
         )
         print("Started. Progress: nix-mend status. Block until done: nix-mend wait")
         return
 
+    if not os.environ.get("NIX_MEND_BG"):
+        log.unlink(missing_ok=True)  # a foreground run prints to the terminal instead
     target = None
     if o.command == "bump":
         target = o.args[0] if o.args else newest_release()
