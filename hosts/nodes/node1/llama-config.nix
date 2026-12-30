@@ -18,7 +18,15 @@
       top-p = "0.95";
       top-k = 20;
     };
-
+    # Lightweight research worker
+    "qwen35-4b" = {
+      hf-repo = "unsloth/Qwen3.5-4B-GGUF:Q4_K_M";
+      ctx-size = 16384;
+      reasoning = "off";
+      temp = "0.6";
+      top-p = "0.95";
+      top-k = 20;
+    };
     # Small and light, good for lots of context or the attack lab
     "gemma4-e4b" = {
       hf-repo = "unsloth/gemma-4-E4B-it-qat-GGUF:UD-Q4_K_XL";
