@@ -124,7 +124,7 @@
         themes.base16 = {
           enable = true;
           setupOpts = {
-            transparent = true;
+            transparent = false;
             inherit
               (config.lib.stylix.colors.withHashtag)
               base00
