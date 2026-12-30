@@ -26,6 +26,7 @@ in {
     pkgs.nfs-utils
     pkgs.glib #required for niri kde connect kdeconnect plugin
     pkgs.vial
+    pkgs.pipewire.jack # provides the pw-jack wrapper (replaces deprecated services.pipewire.jack.enable)
   ];
   services.udev.extraRules = ''
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="4653", ATTRS{idProduct}=="0004", MODE="0660", GROUP="users", TAG+="uaccess"
@@ -74,7 +75,6 @@ in {
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
     wireplumber.enable = true;
   };
 

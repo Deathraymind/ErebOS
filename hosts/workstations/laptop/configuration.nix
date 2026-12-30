@@ -21,6 +21,7 @@ in {
     inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
     pkgs.hyprpaper
     pkgs.hyprshot
+    pkgs.pipewire.jack # provides the pw-jack wrapper (replaces deprecated services.pipewire.jack.enable)
   ];
   services.udisks2.enable = true;
   services.gvfs.enable = true;
@@ -57,7 +58,6 @@ in {
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
     wireplumber.enable = true;
   };
 
