@@ -6,16 +6,12 @@
     ./zsh.nix
     ./kitty.nix
     ./applications/freecad.nix
-    ./applications/pavucontrol.nix
-    ./applications/blueman.nix
-    ./applications/network.nix
+    ./applications/tray-apps.nix
     ./niri.nix
     ./noctalia.nix
     ./nix-mend/nix-mend.nix
-    #    ./zellij.nix
     ./nvf.nix
     ./chromium.nix
-    ./qutebrowser.nix
     ./firefoxTheme.nix
   ];
 }

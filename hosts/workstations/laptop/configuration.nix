@@ -19,8 +19,6 @@ in {
     # This pulls the exact 'ErebOS' package you were running
     # and installs it as 'nvim' on your system path.
     inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
-    pkgs.hyprpaper
-    pkgs.hyprshot
     pkgs.pipewire.jack # provides the pw-jack wrapper (replaces deprecated services.pipewire.jack.enable)
   ];
   services.udisks2.enable = true;

@@ -19,8 +19,6 @@ in {
   environment.systemPackages = [
     # This pulls the exact 'ErebOS' package you were running
     # and installs it as 'nvim' on your system path.
-    pkgs.hyprpaper
-    pkgs.hyprshot
     pkgs.sbctl
     pkgs.nfs-utils
     pkgs.glib #required for niri kde connect kdeconnect plugin
