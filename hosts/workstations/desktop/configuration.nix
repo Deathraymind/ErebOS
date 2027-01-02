@@ -14,12 +14,11 @@ in {
   # ... your existing config ...{
   imports = [
     ./hardware-configuration.nix
-    ../../../modules/erebos/system/ocak.nix
+    ./llm-config.nix
   ];
   environment.systemPackages = [
     # This pulls the exact 'ErebOS' package you were running
     # and installs it as 'nvim' on your system path.
-    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
     pkgs.hyprpaper
     pkgs.hyprshot
     pkgs.sbctl
@@ -37,7 +36,6 @@ in {
   services.samba-wsdd.enable = true;
 
   boot.supportedFilesystems = ["nfs"];
-  # for ollamprograms.adb.enable = true;a
 
   systemd.services.NetworkManager-wait-online.enable = false;
   programs.kdeconnect.enable = true;
