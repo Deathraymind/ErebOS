@@ -1,7 +1,7 @@
 {...}: {
   imports = [
     ../../../modules/ishikori/incus-host.nix
-    ../../../modules/erebos/system/llama.nix
+    ../../../modules/common/inference-engines/llama.nix
     ./hardware.nix
     ./llama-config.nix
   ];

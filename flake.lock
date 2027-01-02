@@ -641,11 +641,11 @@
         "nixpkgs": "nixpkgs_6"
       },
       "locked": {
-        "lastModified": 1798624576,
-        "narHash": "sha256-1Ie7ppiFPnhy1aF0HgZLAnBfcVlvIrHQYftYy8hfzTc=",
+        "lastModified": 1798859449,
+        "narHash": "sha256-bTXi4s95vnV0tqYjDnJGs7iKRpM8d/iXnpp5ywEUvU8=",
         "owner": "Mechres",
         "repo": "ocak",
-        "rev": "b30d6007eb6de9166065b4967828d6067ae141ba",
+        "rev": "c6ea873996dfae5cf3f1e7d0c35101e6769bcbe3",
         "type": "github"
       },
       "original": {

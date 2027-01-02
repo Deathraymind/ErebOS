@@ -29,6 +29,7 @@ in {
     pkgs.ansible
     pkgs.kicad
     pkgs.blender
+    pkgs.godot
     pkgs.kdePackages.kdenlive
     pkgs.audacity
     unstable.tealdeer
