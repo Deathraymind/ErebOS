@@ -14,7 +14,7 @@
   };
 
   ErebOS.radiance = {
-    gpu = "GPU-CHANGE-ME";
+    gpu = "GPU-3e5101d341c72d24"; # get the exact gpu id
     settings = {
       server = {
         host = "0.0.0.0"; # inside the container
