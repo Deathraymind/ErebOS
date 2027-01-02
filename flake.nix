@@ -70,7 +70,7 @@
         };
       };
       node2 = {
-        hostname = "192.168.1.101";
+        hostname = "192.168.1.99";
         fastConnection = true;
         profiles.system = {
           sshUser = "deathraymind";
@@ -94,7 +94,7 @@
       };
 
       cm220-2 = {
-        hostname = "192.168.1.99";
+        hostname = "192.168.1.97";
         fastConnection = true;
         profiles.system = {
           sshUser = "deathraymind";
