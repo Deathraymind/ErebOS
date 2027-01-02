@@ -74,13 +74,13 @@ in {
         enp5s0 = {
           address = "192.168.1.10";
           prefixLength = 24;
-          allowedTCPPorts = [443]; # ssh, LAN only
+          allowedTCPPorts = [443]; # https, LAN only
         }; # native VLAN, untagged
         net50 = {
           address = "192.168.50.20";
           prefixLength = 24;
           allowedTCPPorts = [443];
-        }; # tagged VLAN 20
+        }; # tagged VLAN 50
       };
       vlans = {
         net50 = {
@@ -167,13 +167,13 @@ in {
         enp5s0 = {
           address = "192.168.1.54";
           prefixLength = 24;
-          allowedTCPPorts = []; # ssh, LAN only
+          allowedTCPPorts = [];
         }; # native VLAN, untagged
         net50 = {
           address = "192.168.50.12";
           prefixLength = 24;
           allowedTCPPorts = [8443];
-        }; # tagged VLAN 20
+        }; # tagged VLAN 50
       };
       vlans = {
         net50 = {
@@ -190,13 +190,13 @@ in {
         enp5s0 = {
           address = "192.168.1.165";
           prefixLength = 24;
-          allowedTCPPorts = []; # ssh, LAN only
+          allowedTCPPorts = [];
         };
         net60 = {
           address = "192.168.60.2";
           prefixLength = 24;
           allowedTCPPorts = [8443];
-        }; # tagged VLAN 20
+        }; # tagged VLAN 60
       };
       vlans = {
         net60 = {

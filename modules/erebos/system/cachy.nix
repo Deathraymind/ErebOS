@@ -14,9 +14,12 @@ in {
   ### 2. The Logic
   config = lib.mkIf cfg.enable {
     boot.kernelPackages = pkgs.linuxPackages_cachyos-lto;
+    # Prepend the chaotic cache so it sits on top of the defaults
+    # (cache.nixos.org stays available for everything else).
     nix.settings = {
-      substituters = ["https://chaotic-nyx.cachix.org"];
-      trusted-public-keys = ["chaotic-nyx.cachix.org-1:4znLnXGp5i23G/XGzM1M6GfJq5ZgGqyN4/Yj6GZ8R6A="];
+      substituters = lib.mkBefore ["https://chaotic-nyx.cachix.org"];
+      trusted-public-keys =
+        lib.mkBefore ["chaotic-nyx.cachix.org-1:4znLnXGp5i23G/XGzM1M6GfJq5ZgGqyN4/Yj6GZ8R6A="];
     };
   };
 }

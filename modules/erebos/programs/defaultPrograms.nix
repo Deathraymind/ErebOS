@@ -15,12 +15,10 @@ in {
   environment.systemPackages = [
     pkgs.obsidian
     pkgs.git
-    pkgs.kitty
     pkgs.xrdb
     pkgs.orca-slicer
     pkgs.gnome-disk-utility
     pkgs.nautilus
-    pkgs.obs-studio
     pkgs.python3
     pkgs.arduino-ide
     pkgs.ryubing

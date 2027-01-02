@@ -16,34 +16,9 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    # ---- XDG portals --------------------------------------------------------
-    # Single definition only. Two full `xdg.portal = {...}` assignments in one
-    # config block collide ("attribute 'portal' already defined") and fail eval.
-    #
-    # Routing: gnome stays the default (better ScreenCast under niri), but
-    # FileChooser is pinned to gtk. The gnome FileChooser backend expects a live
-    # GNOME session and just hangs under niri, which is why upload dialogs never
-    # appear. gtk's FileChooser has no such dependency.
-    xdg.portal = {
-      enable = true;
-      extraPortals = [
-        pkgs.xdg-desktop-portal-gtk
-        pkgs.xdg-desktop-portal-gnome
-      ];
-      config = {
-        common = {
-          default = ["gtk"];
-          "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
-          "org.freedesktop.impl.portal.ScreenCast" = ["gnome"];
-        };
-        niri = {
-          default = ["gtk"];
-          "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
-          "org.freedesktop.impl.portal.ScreenCast" = ["gnome"];
-        };
-      };
-    };
-
+    # Portal routing is defined once, in the system config
+    # (modules/erebos/system/defaultApplications.nix): gtk is the default and
+    # handles FileChooser, gnome only provides ScreenCast.
     home.packages = with pkgs; [
       xwayland-satellite
       xdg-desktop-portal-gtk

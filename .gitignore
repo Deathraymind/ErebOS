@@ -17,3 +17,13 @@ __pycache__/
 # Secrets (sops-encrypted files only; never commit plaintext secrets)
 secrets/
 
+# Nix build results
+result
+out/
+
+# Python type-check cache
+.mypy_cache/
+
+# Patch files
+*.patch
+

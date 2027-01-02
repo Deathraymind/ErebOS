@@ -1,6 +1,4 @@
 {pkgs, ...}: let
-  tesseract-ocr = pkgs.tesseract.override {};
-
   hypersnip = pkgs.writeShellScriptBin "hypersnip" ''
     # 1. Capture image
     IMG="/tmp/snip.png"
@@ -18,7 +16,6 @@ in {
     grim
     slurp
     swappy
-    kitty
     hypersnip
     wl-clipboard
   ];

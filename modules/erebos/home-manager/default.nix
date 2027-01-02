@@ -2,7 +2,6 @@
   imports = [
     ./homeStylix.nix
     ./git.nix
-    ./homeStylix.nix
     ./zsh.nix
     ./kitty.nix
     ./applications/freecad.nix

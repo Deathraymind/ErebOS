@@ -4,21 +4,12 @@
   pkgs,
   inputs,
   ...
-}: let
-  # This tells Nix to use the unstable branch for this specific variable
-  unstable = import inputs.nixpkgs-unstable {
-    system = "x86_64-linux"; # Standard for most PCs
-    config.allowUnfree = true;
-  };
-in {
-  # ... your existing config ...{
+}: {
   imports = [
     ./hardware-configuration.nix
     ./llm-config.nix
   ];
   environment.systemPackages = [
-    # This pulls the exact 'ErebOS' package you were running
-    # and installs it as 'nvim' on your system path.
     pkgs.sbctl
     pkgs.nfs-utils
     pkgs.glib #required for niri kde connect kdeconnect plugin
@@ -37,12 +28,6 @@ in {
 
   systemd.services.NetworkManager-wait-online.enable = false;
   programs.kdeconnect.enable = true;
-  # Kill that xrdb error once and for all
-  # We still enable the module so Nix knows how to handle the manual/docs
-  # but we don't need to define 'settings' if you just want the fork's defaults.
-
-  # IMPORTANT: Stylix usually kills custom Neovim themes.
-  # Disable it so your fork's Catppuccin theme actually shows up.
   # for just cause 4
   networking.extraHosts = ''
     127.0.0.1 square-enix.com
@@ -51,14 +36,6 @@ in {
   virtualisation.docker.enable = true;
   boot.loader.systemd-boot.enable = true;
   boot.loader = {
-    grub = {
-      enable = lib.mkForce false;
-      efiSupport = true;
-      devices = ["nodev"];
-      configurationName = "BowOS";
-      fontSize = 26;
-      useOSProber = true;
-    };
     efi = {
       canTouchEfiVariables = true;
       # Optional: specify EFI mount point if non-standard
@@ -102,7 +79,7 @@ in {
     shell = pkgs.zsh;
     hashedPassword = "$y$j9T$Yu6LVySFa46PsKBHC7lkI.$fCdSJMULL1L2uOMhiY1WlR5QzW84qP42ktl2CxvSkgC";
     isNormalUser = true;
-    extraGroups = ["docker" "dialout" "networkmanager" "wheel" "libvirtd" "vboxusers" "disk" "kvm" "video" "render" "docker" "adbusers" "ydotool" "uinput" "amdgpu"];
+    extraGroups = ["docker" "dialout" "networkmanager" "wheel" "libvirtd" "vboxusers" "disk" "kvm" "video" "render" "adbusers" "ydotool" "uinput" "amdgpu"];
 
     packages = with pkgs; [
     ];

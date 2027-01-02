@@ -4,20 +4,11 @@
   pkgs,
   inputs,
   ...
-}: let
-  # This tells Nix to use the unstable branch for this specific variable
-  unstable = import inputs.nixpkgs-unstable {
-    system = "x86_64-linux"; # Standard for most PCs
-    config.allowUnfree = true;
-  };
-in {
-  # ... your existing config ...{
+}: {
   imports = [
     ./hardware-configuration.nix
   ];
   environment.systemPackages = [
-    # This pulls the exact 'ErebOS' package you were running
-    # and installs it as 'nvim' on your system path.
     inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
     pkgs.pipewire.jack # provides the pw-jack wrapper (replaces deprecated services.pipewire.jack.enable)
   ];
@@ -27,23 +18,8 @@ in {
 
   systemd.services.NetworkManager-wait-online.enable = false;
 
-  # Kill that xrdb error once and for all
-  # We still enable the module so Nix knows how to handle the manual/docs
-  # but we don't need to define 'settings' if you just want the fork's defaults.
-
-  # IMPORTANT: Stylix usually kills custom Neovim themes.
-  # Disable it so your fork's Catppuccin theme actually shows up.
-
   boot.loader = {
     systemd-boot.enable = true;
-    grub = {
-      enable = lib.mkForce false;
-      efiSupport = true;
-      devices = ["nodev"];
-      configurationName = "BowOS";
-      fontSize = 26;
-      useOSProber = true;
-    };
     efi = {
       canTouchEfiVariables = true;
       # Optional: specify EFI mount point if non-standard

@@ -3,7 +3,6 @@
   inputs = {
     # Common
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    # IshikoriOS
     pelican.url = "github:Hythera/nix-pelican";
     sops-nix.url = "github:Mic92/sops-nix";
     #ErebOS
@@ -42,14 +41,6 @@
     ...
   } @ inputs: let
     hosts = import ./hosts/hosts.nix;
-    # 1. Define the ROCm-specific unstable package here
-    system = "x86_64-linux";
-    unstable-pkgs = import nixpkgs-unstable {
-      inherit system;
-      config.allowUnfree = true;
-    };
-    # Specifically grab the ROCm-precompiled version
-    ollama-unstable-rocm = unstable-pkgs.ollama-rocm;
   in {
     # =============================
     # DEPLOY-RS (2 nodes to start)
@@ -299,7 +290,6 @@
     nixosConfigurations.desktop = nixpkgs.lib.nixosSystem {
       specialArgs = {
         inherit inputs;
-        ollama-fix = ollama-unstable-rocm;
       };
       modules = [
         ./hosts/workstations/desktop/configuration.nix
@@ -320,7 +310,6 @@
     nixosConfigurations.laptop = nixpkgs.lib.nixosSystem {
       specialArgs = {
         inherit inputs;
-        ollama-fix = ollama-unstable-rocm;
       };
       modules = [
         ./hosts/workstations/laptop/configuration.nix

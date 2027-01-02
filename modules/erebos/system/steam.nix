@@ -1,4 +1,4 @@
-# homeStylix.nix
+# steam.nix
 {
   config,
   pkgs,

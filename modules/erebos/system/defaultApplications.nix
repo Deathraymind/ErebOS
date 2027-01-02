@@ -1,4 +1,4 @@
-# homeStylix.nix
+# defaultApplications.nix
 {
   config,
   pkgs,
@@ -19,7 +19,9 @@
   };
   xdg.portal = {
     enable = true;
-    # Niri officially supports xdg-desktop-portal-gnome for screencasting
+    # gtk is the default portal and handles FileChooser: the gnome FileChooser
+    # backend expects a live GNOME session and hangs under niri. gnome is used
+    # only for ScreenCast, where it works best under niri.
     extraPortals = [
       pkgs.xdg-desktop-portal-gnome
       pkgs.xdg-desktop-portal-gtk
@@ -62,7 +64,4 @@
     pkgs.logseq
     pkgs.kdePackages.filelight
   ];
-  nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (lib.getName pkg) [
-    ];
 }
