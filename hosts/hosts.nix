@@ -88,8 +88,7 @@ in {
           interface = "enp5s0";
         };
       };
-    }; # ← this closer was missing
-
+    };
   pelican =
     defaults
     // {
@@ -159,7 +158,7 @@ in {
           interface = "enp5s0";
         };
       };
-    }; # ← this closer was missing
+    };
   vaultwarden =
     defaults
     // {
@@ -182,7 +181,7 @@ in {
           interface = "enp5s0";
         };
       };
-    }; # ← this closer was missing
+    };
   grafana =
     defaults
     // {
@@ -192,7 +191,7 @@ in {
           address = "192.168.1.165";
           prefixLength = 24;
           allowedTCPPorts = []; # ssh, LAN only
-        }; # native VLAN, untagged
+        };
         net60 = {
           address = "192.168.60.2";
           prefixLength = 24;
@@ -205,7 +204,7 @@ in {
           interface = "enp5s0";
         };
       };
-    }; # ← this closer was missing
+    };
 
   coredns =
     defaults

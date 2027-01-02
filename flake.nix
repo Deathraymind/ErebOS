@@ -1,11 +1,9 @@
 {
-  description = "NixOS Docker Host";
+  description = "ErebOS: NixOS cluster nodes, VMs, containers and workstations";
   inputs = {
     # Common
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    nixpkgs-freecad.url = "github:NixOS/nixpkgs/nixos-unstable";
     # IshikoriOS
-    flake-utils.url = "github:numtide/flake-utils";
     pelican.url = "github:Hythera/nix-pelican";
     sops-nix.url = "github:Mic92/sops-nix";
     #ErebOS
@@ -31,13 +29,12 @@
     };
     deploy-rs = {
       url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs"; # keep it on your 26.05, don't pull a second nixpkgs
+      inputs.nixpkgs.follows = "nixpkgs"; # follows nixpkgs (26.11); don't pull a second nixpkgs
     };
   };
   outputs = {
     self,
     nixpkgs,
-    flake-utils,
     chaotic,
     noctalia,
     nixpkgs-unstable,
@@ -113,14 +110,6 @@
     # =============================
     # PHYSICAL NODES
     # ============================
-    #  nixosConfigurations.node-sylvath = nixpkgs.lib.nixosSystem {
-    #system = "x86_64-linux";
-    # modules = [
-    #    ./hosts/nodes/node-sylvath/default.nix
-    #  inputs.sops-nix.nixosModules.sops
-    #];
-    # specialArgs = {inherit inputs;};
-    #};
     nixosConfigurations.node1 = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -220,22 +209,6 @@
       };
     };
 
-
-    # nixosConfigurations.caddy-sylvath = nixpkgs.lib.nixosSystem {
-    # system = "x86_64-linux";
-    #  modules = [
-    #./hosts/vms/caddy-sylvath/configuration.nix
-    # ./modules/common/teleport.nix
-    #  ./hosts/vms/caddy-sylvath/networking.nix
-    # ./modules/vms/hardware-configuration.nix # Include our rewritten hardware file
-    # ./modules/common/common.nix # Include our rewritten hardware file
-
-    # inputs.sops-nix.nixosModules.sops
-    # This block instructs Nix to build a generic VHD image layout
-    # ];
-    #      specialArgs = {inherit inputs;};
-    #};
-
     nixosConfigurations.vaultwarden = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -320,20 +293,6 @@
         host = hosts.pelican-wings;
       };
     };
-    # nixosConfigurations.pelican-sylvath-wings = nixpkgs.lib.#nixosSystem {
-    #system = "x86_64-linux";
-    #  modules = [
-    # inputs.pelican.nixosModules.default
-    #   {nixpkgs.overlays = [inputs.pelican.overlays.default];}
-    #  ./modules/vms/hardware-configuration.nix
-    #  ./modules/common/common.nix
-    #  ./hosts/vms/pelican-sylvath-wings/configuration.nix
-    #./hosts/vms/pelican-sylvath-wings/networking.nix
-    # inputs.sops-nix.nixosModules.sops
-    # Proxmox specific configuration (Replaced hardware-configuration.nix)
-    #];
-    #  specialArgs = {inherit inputs;};
-    # };
     # =============================
     # WORKSTATIONS (ErebOS)
     # =============================
