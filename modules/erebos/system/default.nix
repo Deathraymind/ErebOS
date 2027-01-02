@@ -11,7 +11,6 @@
     ./cachy.nix
     ./autologin.nix
     ./screenshot.nix
-    ./display-settings.nix
     ./questlink.nix
   ];
 }
